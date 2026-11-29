@@ -18,8 +18,8 @@ tested.
 | License | MIT License (the embedded libraries keep their own terms; see README) |
 | Logo | `artwork/dyres-toolkit-logo-512.png` (1024 master and SVG source in `artwork/`) |
 | Relations | None: its libraries (LibStub, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0) are embedded in its package. |
-| Source | https://github.com/jbedworth/DyresToolkit |
-| Issues | https://github.com/jbedworth/DyresToolkit/issues |
+| Source | https://github.com/Dyres-Addons/DyresToolkit |
+| Issues | https://github.com/Dyres-Addons/DyresToolkit/issues |
 | Donation | Ko-fi, https://ko-fi.com/dyre_janelle (the project's Donation field) |
 
 ## Summary
@@ -79,5 +79,5 @@ Questions, ideas, or bugs? Tell me in the comments.
 
 Dyre's AddOns are free. If you enjoy them, you can support them on Ko-fi: https://ko-fi.com/dyre_janelle
 
-Source, issues, and license (MIT): https://github.com/jbedworth/DyresToolkit
+Source, issues, and license (MIT): https://github.com/Dyres-Addons/DyresToolkit
 ```

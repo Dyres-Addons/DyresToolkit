@@ -17,7 +17,7 @@ from publish_curseforge import PublishError
 
 COMMIT = "a" * 40
 TAG = "v1.2.3-beta"
-REPO = "jbedworth/DyresToolkit"
+REPO = "Dyres-Addons/DyresToolkit"
 
 
 class ProvenanceTests(unittest.TestCase):
