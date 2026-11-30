@@ -77,7 +77,9 @@ For World of Warcraft: Forever 1.60.1, tested on build 70888, and for Classic Er
 
 Questions, ideas, or bugs? Tell me in the comments.
 
-Dyre's AddOns are free. If you enjoy them, you can support them on Ko-fi: https://ko-fi.com/dyre_janelle
+Dyre's AddOns are free. If you enjoy them, you can support them on Ko-fi:
+
+[![Buy Me a Coffee at ko-fi.com](https://raw.githubusercontent.com/Dyres-Addons/DyresToolkit/main/artwork/kofi-button.png)](https://ko-fi.com/dyre_janelle)
 
 Source, issues, and license (MIT): https://github.com/Dyres-Addons/DyresToolkit
 ```
