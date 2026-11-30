@@ -16,9 +16,9 @@ local DyresToolkit = ns.toolkit
 -- rank's base damage plus spell power.
 --
 -- Where the combat log is restricted (WoW: Forever), the hidden-ticks path
--- (2.6.0; John, 2026-11-08: "Design it", "Yes, build it"; design in
+-- (2.6.0; Dyre, 2026-11-08: "Design it", "Yes, build it"; design in
 -- docs/FOREVER_PREDICT.md). The method is Does It Die's (Joe Greive, v0.9.x,
--- which John checked in client on Forever); the code is our own:
+-- which Dyre checked in client on Forever); the code is our own:
 --   - Your cast: UNIT_SPELLCAST_SENT names the mob (by name, at the target,
 --     focus, soft enemy, or mouseover), SUCCEEDED starts the DoT. Its base
 --     damage and duration come from its tooltip (C_Spell.GetSpellDescription,
@@ -44,7 +44,7 @@ local DyresToolkit = ns.toolkit
 -- Dyre's AddOn, with a one-time copy of an owner's older table
 -- (spec.legacyTicks: WTF's WarlockToolsForeverAccountDB.ticks).
 --
--- Every class (the DDT class gate; lead, 2026-11-14, John: "go with your
+-- Every class (the DDT class gate; lead, 2026-11-14, Dyre: "go with your
 -- recommendations"; Dyre's Debuff Tracker's class audit):
 --   - A rank may have no base damage (false; option a): no first guess, so
 --     the DoT counts from its first tick with an amount (the combat log), a
@@ -430,7 +430,7 @@ function DyresToolkit.CreateDotPredictor(spec)
 
     -- Drawing ------------------------------------------------------------------
 
-    -- The owner's DIES place and offsets per kind (John, 2026-11-09): store
+    -- The owner's DIES place and offsets per kind (Dyre, 2026-11-09): store
     -- diesPlace, diesX, diesY for the target and focus frames, and
     -- plateDiesPlace, plateDiesX, plateDiesY for nameplates. "auto" or nil is
     -- the toolkit's own choice. Rows keep theirs.
@@ -519,7 +519,7 @@ function DyresToolkit.CreateDotPredictor(spec)
     -- shows. Returns whether DIES shows, so the row can make room.
     -- place: where DIES goes while the health reads (in place of the number);
     -- secretPlace: where it goes while the health is secret, when the row
-    -- keeps its numbers (John's screenshot, 2026-11-09: "43% |4DIES", DIES at
+    -- keeps its numbers (Dyre's screenshot, 2026-11-09: "43% |4DIES", DIES at
     -- the bar's end on top of the number); nil is the bar's right end.
     function predict:DrawRow(bar, guid, health, place, secretPlace)
         if not bar then

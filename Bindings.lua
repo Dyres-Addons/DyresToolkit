@@ -1,12 +1,12 @@
 -- The tank buttons' key bindings (Bindings.xml) stay in the toolkit after
 -- 2.16.0, under the heading of Dyre's Threat and Combat Tools, which makes
--- the buttons (John, 2026-11-26: "B now, service later"). Two AddOns cannot
+-- the buttons (Dyre, 2026-11-26: "B now, service later"). Two AddOns cannot
 -- define the same binding name: with both files the client warned nine times
--- at each load ("was attempted to be loaded more than once", John's client,
+-- at each load ("was attempted to be loaded more than once", Dyre's client,
 -- 2026-11-26). Same names and the same file, so saved keys stay. Without
 -- Dyre's Threat and Combat Tools the buttons do not exist and a key does
 -- nothing. A toolkit key-binding service may replace this later.
--- One Skull row (John, 2026-11-26: "The skull keybind should skull my
+-- One Skull row (Dyre, 2026-11-26: "The skull keybind should skull my
 -- mouseover,harm,nodead or harm,nodead target ... instead of two different
 -- keybinds"): the SkullMouseover row is gone. DCT keeps that button, with
 -- the Skull button's macro, so a key bound to it in 2.9-2.15 still works

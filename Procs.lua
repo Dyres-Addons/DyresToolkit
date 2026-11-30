@@ -1,12 +1,12 @@
 local addonName, ns = ...
 local DyresToolkit = ns.toolkit
 
--- Proc cues (unreleased, 2.11.0; John, 2026-11-18: "It would be nice if there
+-- Proc cues (unreleased, 2.11.0; Dyre, 2026-11-18: "It would be nice if there
 -- was a shared engine that multiple classes can use for their procs, but the
 -- class-specific stuff stayed closer to its own class-specific addon ... the
 -- visual on-screen representation of procs that make certain abilities hit
 -- better is a general need; what those are vary class to class."). Then
--- (John, 2026-11-18, after a review of SpellActivationOverlay): "DSU is the
+-- (Dyre, 2026-11-18, after a review of SpellActivationOverlay): "DSU is the
 -- right home for our 'spell activation overlays'", so Dyre's Shields Up holds
 -- every class's procs and their art, and the engine stays here. Ported
 -- from Dyre's Shields Up's prototype (its Procs.lua, uncommitted, 2026-11-18);
@@ -26,7 +26,7 @@ local DyresToolkit = ns.toolkit
 -- proc's most stacks, 2 to 10: the right arc then shows only at that many,
 -- and the sound plays again as a stack is added), and art (below).
 --
--- Art (John, 2026-11-18: "I would prefer if each client of the 'toolkit
+-- Art (Dyre, 2026-11-18: "I would prefer if each client of the 'toolkit
 -- platform' APIs could provide their own artwork instead of having all art
 -- across all addins baked into the toolkit"): a proc's art, else the spec's
 -- art, is {right = path, left = path, tint = boolean}. Both paths must be in
@@ -41,7 +41,7 @@ local DyresToolkit = ns.toolkit
 -- radii 89 and 118 of 128 (below). The game cannot tell AddOn code whether
 -- a texture file is there, so each AddOn tests its own files.
 --
--- Stacks (John, 2026-11-18, from players of other proc AddOns: "Fingers of
+-- Stacks (Dyre, 2026-11-18, from players of other proc AddOns: "Fingers of
 -- frost procs should drop one side when 1 stack is consumed"): AddOn code
 -- cannot read the stack count in combat, so the game decides. The right
 -- arc's parts sit inside a StatusBar that the slot button's
@@ -79,7 +79,7 @@ DyresToolkit.DEFAULT_PROC_SOUND = "magical"
 -- priority: a class Tools AddOn's, as the control engine's.
 DyresToolkit.PROC_KIND_PREFIX = "proc:"
 DyresToolkit.PROC_OWNER_PRIORITY = 10
--- The home of every proc cue (2.12.0; John, 2026-11-20: Dyre's Buff Reminders
+-- The home of every proc cue (2.12.0; Dyre, 2026-11-20: Dyre's Buff Reminders
 -- holds "all buffs/procs ... chimes and visuals", Dyre's Shields Up shields
 -- only): it passes spec.priority = PROC_OWNER_PRIORITY_HOME, above the 10
 -- that Dyre's Shields Up 1.4 claims, and the engine draws and plays a proc
@@ -126,7 +126,7 @@ local WIDGET_WIDTH = 2 * (ARC_WIDTH - CENTER_INSET)
 local WIDGET_KEY = "procarcs"
 local WIDGET_TITLE = "Proc arcs"
 local DEFAULT_PLACE = {point = "CENTER", relativePoint = "CENTER", x = 0, y = -20}
--- Usable procs (unreleased; DSU's request, John, 2026-11-19: "yes, send it to
+-- Usable procs (unreleased; DSU's request, Dyre, 2026-11-19: "yes, send it to
 -- the coordinator; skip Paladin for now"): Warrior Overpower and Revenge are
 -- not buffs; the game makes the ability usable for a few seconds. A proc with
 -- `usable` = the rank 1 spell ID (no buff, no ids) shows its arcs, full, from
@@ -135,7 +135,7 @@ local DEFAULT_PLACE = {point = "CENTER", relativePoint = "CENTER", x = 0, y = -2
 -- usable but short of power (the second return): dimmed, so rage does not
 -- make it flicker; neither: hidden. A secret answer is never compared: the
 -- arcs stay as they are. The arcs are two textures on the widget's own plain
--- frame (no aura slot), so they may change in combat. Since 2.12.0 (John,
+-- frame (no aura slot), so they may change in combat. Since 2.12.0 (Dyre,
 -- 2026-11-20: one place for Overpower's arc and sound) a usable proc also has
 -- a sound: Dyre's Sounds plays it (any sound, not only aura sounds) when the
 -- spell turns usable on SPELL_UPDATE_USABLE, at most once per
@@ -276,7 +276,7 @@ end
 
 -- A proc's sound switch before the player sets it: on, unless the proc has
 -- soundOn = false (a proc the game already gives a sound, such as
--- Clearcasting: John's rule in Dyre's Buff Reminders, "off, the game already
+-- Clearcasting: Dyre's rule in Dyre's Buff Reminders, "off, the game already
 -- plays a sound for it").
 function DyresToolkit.ProcSoundDefault(proc)
     return type(proc) ~= "table" or proc.soundOn ~= false
@@ -308,7 +308,7 @@ end
 -- SanitizeDB): per proc, the arc switch (on by default), the sound switch
 -- (ProcSoundDefault), and the sound; the arcs widget's place and size (the
 -- widget clamps the size); `enabled` (2.17.0, the master switch: false
--- only when turned off; John, 2026-11-27: "Add the Procs master switch").
+-- only when turned off; Dyre, 2026-11-27: "Add the Procs master switch").
 function DyresToolkit.SanitizeProcs(saved, procs)
     saved = type(saved) == "table" and saved or {}
     local function Part(name)
@@ -532,7 +532,7 @@ function DyresToolkit.RegisterProcs(spec)
     for _, proc in ipairs(list) do
         arts[proc.key] = ValidArt(proc.art, spec.addon) or specArt or DEFAULT_ART
     end
-    -- One sound per proc for the family (John, 2026-11-18: Nightfall in WTF,
+    -- One sound per proc for the family (Dyre, 2026-11-18: Nightfall in WTF,
     -- while Dyre's Buff Reminders has its own Nightfall chime): each proc
     -- here claims "proc:<key>" for this AddOn at PROC_OWNER_PRIORITY, so an
     -- AddOn with its own copy (DBR's Proc Chimes) checks KindOwner and steps
@@ -1151,7 +1151,7 @@ local function MasterVariable(addon, map)
     return type(map) == "function" and map(name) or name
 end
 
--- The master switch (2.17.0; John, 2026-11-27: "Add the Procs master
+-- The master switch (2.17.0; Dyre, 2026-11-27: "Add the Procs master
 -- switch"): one checkbox that turns every proc's arcs and sounds off and
 -- on; each proc's own switches keep their values. opts: label (default
 -- "Enable"), tooltip, variable (a settings section's ctx.variable). Gives
@@ -1222,7 +1222,7 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
     -- (AddProcMasterSetting, with opts.variable) right under the header.
     if opts.header ~= false and type(layout) == "table" and type(layout.AddInitializer) == "function"
             and type(CreateSettingsListSectionHeaderInitializer) == "function" then
-        -- 2.17.0 (John, 2026-11-27: "I expect to see every setting available
+        -- 2.17.0 (Dyre, 2026-11-27: "I expect to see every setting available
         -- for warlocks, but only enabled if I have it. Not a generic
         -- banner"): every proc of the class is listed, greyed until known.
         local header = CreateSettingsListSectionHeaderInitializer(opts.header or "Procs")

@@ -41,7 +41,7 @@ TOC_LOADS = tuple(name.replace("/", "\\") for name in LIBRARY_FILES) + RUNTIME_F
 TEXT_FILES = (ADDON + ".toc",) + LIBRARY_FILES + RUNTIME_FILES + BINDING_FILES + ("LICENSE",) + LIBRARY_NOTICES
 # Runtime textures shipped in the package: since 2.4.0 the damage-to-come
 # block's stripes for HealthBars.lua (copied byte for byte from Warlock Tools
-# Forever 1.4.0, John's own art, made by its scripts/make_stripes.py); since
+# Forever 1.4.0, Dyre's own art, made by its scripts/make_stripes.py); since
 # 2.9.0 the threat label's tinted icons, a fill and an outline each, made by
 # scripts/make_icons.py; since 2.11.0 the proc cues' fallback arcs, a plain
 # crescent for a proc whose AddOn gives no art of its own (Procs.lua, "Art";

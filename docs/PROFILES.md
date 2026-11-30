@@ -6,11 +6,11 @@ adds its part in its own release.
 
 Source request (a player, on CurseForge): "It would be great to see some kind
 of profile options so I don't have to set it up separately for each
-character." John: "I find myself doing this too."
+character." Dyre: "I find myself doing this too."
 
-## The model (John, 2026-11-15)
+## The model (Dyre, 2026-11-15)
 
-John, first: "I think it's important to preserve the current user's
+Dyre, first: "I think it's important to preserve the current user's
 configurations per character. So we will create a profile for each character
 that has saved settings today, with those settings preserved. You can not
 switch to another profile; however, you can copy settings from another
@@ -18,13 +18,13 @@ character's profile, or the Defaults (our default settings) if you want a
 clean-slate. You can also export or import settings to a file (or a text
 string the user can copy/paste)."
 
-John, then: "Ultimately, what I want is profiles to be entirely owned by the
+Dyre, then: "Ultimately, what I want is profiles to be entirely owned by the
 Toolkit. Settings for every Dyre addon, positions of every widget and visual,
 sound selections, everything. Each character has it's own "Dyre's Toolkit
 Profile" that they can copy, export, etc., and characters can copy from
 another character, and that includes every setting for every Dyre addon."
 
-Decisions (John, 2026-11-15):
+Decisions (Dyre, 2026-11-15):
 
 - Each AddOn keeps its live settings in its own SavedVariables; the Toolkit
   owns the profile (the copies, the UI, the text line).
@@ -41,12 +41,12 @@ What the player gets:
 - Each character has exactly one profile: its own, named "Name - Realm". A
   character with settings today keeps them, unchanged.
 - One Profile section, at the end of the Toolkit's page. Its header names
-  this character: "Profile: Name - Realm (Class)" (John: not seeing it "is
+  this character: "Profile: Name - Realm (Class)" (Dyre: not seeing it "is
   disconcerting").
 - **Copy settings from**: a dropdown with this character's own profile
   first ("(this character)"), chosen at first, then "Defaults" (a clean
   slate), then the other characters' profiles, with a Copy button at its
-  right, on the same row. Copy is grey while this character is chosen (John,
+  right, on the same row. Copy is grey while this character is chosen (Dyre,
   2026-11-15: "put my current character's profile in the list, fixed at the
   top, selected by default, with the "Copy" button disabled"). Copy
   overwrites this character's profile, every AddOn, after a confirm popup.
@@ -79,9 +79,9 @@ What the player gets:
 - Not in a profile: the Toolkit's account-wide settings (lock, grid, snap,
   grid size, minimap) and any AddOn's account tables.
 
-## Named profiles (2.19.0; John, 2026-11-27)
+## Named profiles (2.19.0; Dyre, 2026-11-27)
 
-John: "most of the Dyre's settings are applicable across characters,
+Dyre: "most of the Dyre's settings are applicable across characters,
 especially the positioning of everything." He first chose one shared
 profile, then, before it shipped: "let users create a new profile they can
 name, and select which profile they use". This reverses the 2.10.0 rule "no

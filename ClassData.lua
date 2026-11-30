@@ -11,11 +11,11 @@ local DyresToolkit = ns.toolkit
 -- (Spells.lua), so each client's own ranks match. The Warlock IDs and Mage's
 -- Polymorph come from WTF 1.4.1 and MTF 1.2.3, checked in client there.
 --
--- The other classes and Mage's DoTs (the DDT class gate; lead, 2026-11-14, John:
+-- The other classes and Mage's DoTs (the DDT class gate; lead, 2026-11-14, Dyre:
 -- "go with your recommendations") come from Dyre's Debuff Tracker's class
 -- audit, each ID copied from a local file, none guessed, and NOT YET
 -- CHECKED IN CLIENT (lead decision 7: build with the cited IDs, mark them,
--- John /dumps them; the list is the class's `checks` and DDT's TESTING.md):
+-- Dyre /dumps them; the list is the class's `checks` and DDT's TESTING.md):
 --   LCD    LibClassicDurations classAbilities.lua, SpellTable 71 (Era IDs,
 --          durations, the Rupture and Freezing Trap rules)
 --   G2G-F  Good-to-Go 2026.11.12.A Data/Camelot (Forever trainer IDs)
@@ -47,7 +47,7 @@ local DyresToolkit = ns.toolkit
 --   (combo points change it), pointDuration ({base, per point} seconds),
 --   late (starts when the projectile lands), mask (UNIT_COMBAT's school
 --   mask, for a mixed school), ground (a trap: no mob at the cast).
--- checks: what John checks in client: {ids, what}.
+-- checks: what Dyre checks in client: {ids, what}.
 -- control: crowd-control spells. key, label, ids, longest (seconds), bar
 --   (tracked on the control bar), marker (default raid marker), click (a
 --   row click recasts on your focus), plateTimer (a timer under the mob's
@@ -135,7 +135,7 @@ local FLAME_SHOCK = {{8050, 12, 10}, {8052, 12, 18}, {8053, 12, 28}, {10447, 12,
 local REND = {{772, 9, 4}, {6546, 12, 10}, {6547, 15, 20}, {6548, 18, 30}, {11572, 21, 40}, {11573, 21, 50},
     {11574, 21, 60}}
 
--- The Forever durations of every new spell are Era's until John checks them.
+-- The Forever durations of every new spell are Era's until Dyre checks them.
 local FOREVER_DURATIONS = "Forever duration (Era's, from LibClassicDurations, is assumed)"
 
 DyresToolkit.ClassData = {
@@ -197,11 +197,11 @@ DyresToolkit.ClassData = {
         -- WTF 1.4.1, Control.lua. Enslave Demon and Howl of Terror only
         -- announce: an enslaved demon is your pet, and Howl of Terror has no
         -- single target.
-        -- Fear is NOT single (John, 2026-11-27: "Fear never worked on one mob
+        -- Fear is NOT single (Dyre, 2026-11-27: "Fear never worked on one mob
         -- at a time. It's always multi-cast"; Wowhead's Forever data flags it
         -- "The aura can only affect one target", which the game does not
         -- follow): one row per feared mob. Its durations by rank are LCD's
-        -- (classAbilities.lua, Fear: 10, 15, 20 s; John: rank 1 "is only 10
+        -- (classAbilities.lua, Fear: 10, 15, 20 s; Dyre: rank 1 "is only 10
         -- sec, and seems to break early a lot").
         control = {
             {key = "fear", label = "Fear", ids = {5782, 6213, 6215}, longest = 20, bar = true, plateTimer = true,
@@ -406,7 +406,7 @@ DyresToolkit.ClassData = {
         families = {rend = {interval = 3, school = 1}},
         familyOrder = {"rend"},
         -- Intimidating Shout has no single target: announced only. Hamstring
-        -- (John, 2026-11-17: "add Warrior Hamstring to CC abilities that can
+        -- (Dyre, 2026-11-17: "add Warrior Hamstring to CC abilities that can
         -- be on more than one mob"): a slow, not single, so one bar per mob.
         -- IDs and 15 s: LCD; the same three ranks in G2G-F (trainer, levels
         -- 8, 32, 54) and WT (Era and Forever). No marker and no macro.

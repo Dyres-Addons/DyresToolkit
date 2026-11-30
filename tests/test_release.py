@@ -332,7 +332,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("DyresToolkit/SettingsTemplates.xml", archive.namelist())
 
     def test_key_bindings_have_their_own_dyres_addons_section(self):
-        # John, 2026-11-26: ours "should not be" in the shared AddOns
+        # Dyre, 2026-11-26: ours "should not be" in the shared AddOns
         # section. The client makes a section per category; a header is
         # only a blank gap (Blizzard_SettingsDefinitions_Frame/Keybindings.lua).
         import xml.etree.ElementTree as ElementTree

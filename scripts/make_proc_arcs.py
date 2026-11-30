@@ -2,7 +2,7 @@
 and its mirror Textures/ProcArcLeft.tga (left), 256 x 256, 32-bit, top-left
 origin.
 
-Since 2.11.0 each AddOn passes its own proc art (John, 2026-11-18: "each
+Since 2.11.0 each AddOn passes its own proc art (Dyre, 2026-11-18: "each
 client of the 'toolkit platform' APIs could provide their own artwork");
 these are only what a proc gets when its AddOn passes none, or art that does
 not pass (Procs.lua, "Art"). So they are plain: one smooth white crescent,

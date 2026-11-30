@@ -1,6 +1,6 @@
 # DoT prediction on WoW: Forever (design)
 
-Status: built in Toolkit 2.6.0 (John: "Yes, build it", 2026-11-08). Not yet checked in client.
+Status: built in Toolkit 2.6.0 (Dyre: "Yes, build it", 2026-11-08). Not yet checked in client.
 
 ## Goal
 
@@ -12,7 +12,7 @@ Forever, and WTF and DDT get it with no new engine API.
 ## Evidence
 
 - Does It Die v0.9.3 (Joe Greive, CurseForge 1709161) works on Forever without
-  the combat log. John checked it in client, 2026-11-08. Its source is in
+  the combat log. Dyre checked it in client, 2026-11-08. Its source is in
   `_forever_\Interface\AddOns\DoesItDie`. We take the method, not the code.
 - Its in-client findings (its comments and CHANGELOG):
   - The combat log is blocked: registering it shows a popup.
@@ -41,7 +41,7 @@ DebugLines) stays the same.
   As Does It Die v0.9.3: no mob of that name goes to the target, or to the
   soft enemy when the target cannot be attacked (friendly, or none) or is a
   corpse. A named mob with no key (secret GUID, no plate) skips the cast;
-  it is never put on the target (John, 2026-11-09).
+  it is never put on the target (Dyre, 2026-11-09).
 - `UNIT_SPELLCAST_SUCCEEDED` (player): a ClassData rank, or a spell of a
   family's name (the client's own ID), starts the DoT on that mob. Base
   damage and duration come from its tooltip (English; Forever's numbers),
@@ -131,7 +131,7 @@ DebugLines) stays the same.
   GUID; UNIT_COMBAT sequences for landed, avoided, doubtful, ticks, missed
   ticks, two Shadow DoTs, a recast, plate keys; the meter read and its retry;
   the clip gate's geometry (fill end vs window).
-- In client (John, Forever): block and DIES on target, focus, plates and DoT
+- In client (Dyre, Forever): block and DIES on target, focus, plates and DoT
   rows, solo and in a group; no taint or blocked-action popup; meter
   learning after two fights; Era unchanged.
 

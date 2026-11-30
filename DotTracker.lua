@@ -40,22 +40,22 @@ local HEALTH_ICON_GAP = 2
 local HEALTH_TEXT_WIDTH = {number = 34, percent = 30, both = 70}
 local BAR_BACKGROUND = {0.1, 0.1, 0.1, 0.6}
 -- The pinned rows' solid outline: store.outlineWidth, whole pixels (2.8.0;
--- John, 2026-11-11, from a player asking to hide it); 0 draws none.
+-- Dyre, 2026-11-11, from a player asking to hide it); 0 draws none.
 local OUTLINE_GAP = 2
 DyresToolkit.TRACKER_OUTLINE = {min = 0, max = 20, default = 3}
--- Grow direction per panel (2.9.2; John, 2026-11-14: "for each frame
+-- Grow direction per panel (2.9.2; Dyre, 2026-11-14: "for each frame
 -- (Target, Focus, Other) we need to be able to set whether the DoTs should
 -- grow up or down from the origin ... If I place the Target tracker above the
 -- target frame, I probably want the first dot where I positioned it, the
 -- second to render above it"): store.grow[key], "down" (the default, as
 -- before) or "up". Up puts the first DoT line at the bottom of the bar block
 -- and the next above it (Bars look), and stacks the list's rows upward from
--- the list's place (both looks). The name keeps its own place setting (John:
+-- the list's place (both looks). The name keeps its own place setting (Dyre:
 -- "Keep the name above/below setting we already have where it is. The user
 -- can chose."). A change needs Rebuild.
 DyresToolkit.TRACKER_GROW = {"down", "up"}
 -- Hide empty slots (2.10.3; a DDT player, treadpool, 2026-11-17: "only
--- showed the DoTs that are actively ticking"; John: "Yes, build it"):
+-- showed the DoTs that are actively ticking"; Dyre: "Yes, build it"):
 -- store.hideEmpty true draws no dim placeholder, bar line, or label, so a
 -- slot shows only while its aura does (the aura slot shows and hides itself,
 -- also in combat). The slots keep their places: the tracker cannot read which
@@ -66,7 +66,7 @@ DyresToolkit.TRACKER_GROW = {"down", "up"}
 DyresToolkit.TRACKER_HIDE_EMPTY = true
 -- Panel switches (unreleased; a player, 2026-11-19: "Is there a way to
 -- disable the target dot window or hide it? I like having the focus/ other
--- targets but I already have this info on the target window."; John: "a 3
+-- targets but I already have this info on the target window."; Dyre: "a 3
 -- panels toggle show/off, default to show"): store.show[key] false hides that
 -- panel (target, focus, list), also while unlocked; anything else shows it.
 -- The list still leaves out your target and focus. A change needs Refresh
@@ -75,14 +75,14 @@ DyresToolkit.TRACKER_HIDE_EMPTY = true
 DyresToolkit.TRACKER_PANELS = {"target", "focus", "list"}
 -- Panel frame switch (unreleased; a DDT player, 2026-11-20, GitHub issue 1:
 -- "When a target is selected, a frame appears with a purple border. I'd like
--- to hide all of that and only show the debuff bars."; John: "Build parts 1
+-- to hide all of that and only show the debuff bars."; Dyre: "Build parts 1
 -- and 2"): store.frame false draws each row with no background and no
 -- border (the name, the bars, and the health stay); anything else draws
 -- them. The pinned outline has its own setting (TRACKER_OUTLINE). A change
 -- needs ApplyPanelColors (at once, also in combat). Owners check this flag
 -- before they offer the setting.
 DyresToolkit.TRACKER_FRAME = true
--- Per-panel settings (unreleased; John, 2026-11-21: "The panel settings need
+-- Per-panel settings (unreleased; Dyre, 2026-11-21: "The panel settings need
 -- to be organized by the panel they control, and each needs it's own config
 -- (size, border width, etc.)"; "The show mob health checkbox, and text
 -- config ... are missing from the Target/Focus/Others boxes"):
@@ -102,13 +102,13 @@ local UNSEEN_SECONDS = 10
 local MAX_NAMEPLATE_UNITS = 40
 -- How long a cast with two or more mobs of its name waits for an aura on one
 -- of them (the aura confirm, at OnCastSucceeded): DotPredict's
--- PROJECTILE_TRAVEL. John's probe saw the aura 0.3-0.9 s after success.
+-- PROJECTILE_TRAVEL. Dyre's probe saw the aura 0.3-0.9 s after success.
 local AURA_CONFIRM_SECONDS = 1.5
 local AURA_FILTER = "HARMFUL|PLAYER"
 local BROWN = {0.28, 0.16, 0.07, 0.85}
 local PLACEHOLDER_ALPHA = 0.3
 local DEFAULT_POINT = {"CENTER", "CENTER", -260, 120}
--- The panels' labels while frames are unlocked (2.20.0; John, 2026-11-28:
+-- The panels' labels while frames are unlocked (2.20.0; Dyre, 2026-11-28:
 -- "A lot of the WTF widgets (DoT trackers, CC Bars) do not have any label at
 -- all"): the owner's short form and the panel's name, as its settings say.
 local SECTION_LABELS = {target = "Target", focus = "Focus", list = "Others"}
@@ -139,7 +139,7 @@ function DyresToolkit.HexColor(hex)
     return tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, tonumber(hex:sub(7, 8), 16) / 255
 end
 
--- The smart curse (2.7.0; John, 2026-11-10, on a WTF player comment). A
+-- The smart curse (2.7.0; Dyre, 2026-11-10, on a WTF player comment). A
 -- secure click cannot read the mob in combat (no macro condition tests mana
 -- or class, and attributes are locked), so modifiers choose: Alt
 -- Recklessness, Shift Weakness, Ctrl Tongues (else Weakness), and no
@@ -691,7 +691,7 @@ function DyresToolkit.CreateDotTracker(spec)
     end
 
     -- The health a row's bar last showed, when readable (Classic Era): a list
-    -- row that loses its unit keeps its bar and its prediction (John, WTF
+    -- row that loses its unit keeps its bar and its prediction (Dyre, WTF
     -- 1.4.0). Only where the prediction runs.
     local function KnownHealth(row)
         local known = row.knownHealth
@@ -704,7 +704,7 @@ function DyresToolkit.CreateDotTracker(spec)
     -- DIES shows); with the percent only, just left of it; else the bar's end.
     -- Then where it goes while the health is secret (WoW: Forever in combat):
     -- the numbers stay, so DIES goes just left of the first of them, in the
-    -- room between the name and its texts (John's screenshot, 2026-11-09:
+    -- room between the name and its texts (Dyre's screenshot, 2026-11-09:
     -- "43% |4DIES"); without texts, the bar's end.
     local function RowDiesPlace(row)
         local first = row.healthPercent or row.healthNumber
@@ -1483,7 +1483,7 @@ function DyresToolkit.CreateDotTracker(spec)
     end
 
     -- The mob under the mouse, when it has the name a cast was locked by on
-    -- another unit (John, DDT 1.0.1 on Forever, 2026-11-14: a mouseover
+    -- another unit (Dyre, DDT 1.0.1 on Forever, 2026-11-14: a mouseover
     -- Serpent Sting at a mob he was not targeting did not show). The cast
     -- event gives only a name, and the lock stops at the first unit with it,
     -- your target first, so a mouseover cast at a mob named as your target
@@ -1521,11 +1521,11 @@ function DyresToolkit.CreateDotTracker(spec)
         return key
     end
 
-    -- The aura confirm (John, 2026-11-16, after the DoT probe: "Yes, build
+    -- The aura confirm (Dyre, 2026-11-16, after the DoT probe: "Yes, build
     -- it"). A cast names its mob only by name. When two or more mobs you can
     -- attack have that name (or the lock found a corpse and a live mob has
     -- it), the mob is the one that gets an aura added in the next
-    -- AURA_CONFIRM_SECONDS. John's probe (TankProbe.lua; Forever, open world,
+    -- AURA_CONFIRM_SECONDS. Dyre's probe (TankProbe.lua; Forever, open world,
     -- solo, 32 casts, 4 with a same-name mouseover) saw UNIT_AURA for the hit
     -- mob's plate and/or "target" 0.3-0.9 s after success, and for no other
     -- mob, also when the mouse had moved on. The added list is secret on

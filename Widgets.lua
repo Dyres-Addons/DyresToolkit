@@ -144,7 +144,7 @@ end
 
 -- Bar opacity in and out of combat (2.19.0; an MTF player asked to set the
 -- Portals and Conjure bars "to 0% in-combat, 80% out-of-combat (100%
--- mouse-over)"; John, 2026-11-27: for every button bar, no checkbox, "always
+-- mouse-over)"; Dyre, 2026-11-27: for every button bar, no checkbox, "always
 -- at least 80% opacity (or the out-of-combat opacity, whichever is higher) on
 -- mouseover; that solves the problem", and both sliders start at the bar's
 -- current opacity). So a bar at 0% in combat shows as the mouse reaches it,
@@ -258,11 +258,11 @@ local function Setup(widget)
     end
 end
 
--- Which AddOn an outline belongs to (2.17.0; John, 2026-11-27, two
+-- Which AddOn an outline belongs to (2.17.0; Dyre, 2026-11-27, two
 -- "Warning messages" outlines in layout mode: "I can't tell what the top
 -- warning messages are from"): the AddOn's title, "Dyre's " said once, before
 -- the hint. The toolkit's own widgets have none.
--- 2.20.0 (John, 2026-11-28: "It's still way too crowded, try the acronym
+-- 2.20.0 (Dyre, 2026-11-28: "It's still way too crowded, try the acronym
 -- (e.g. DBR)"): the AddOn's short form, the capitals of its folder name
 -- (DyresBuffReminders: DBR; WarlockToolsForever: WTF), except where the
 -- family's own short form differs (Weapon Skills Forever is WSK, since WSF
@@ -307,9 +307,9 @@ end
 
 local FLIP_SIZE = 24
 
--- Short outline labels (2.20.0; John's layout-mode shot, 2026-11-27: two
+-- Short outline labels (2.20.0; Dyre's layout-mode shot, 2026-11-27: two
 -- labels drawn on top of each other read "Buff Dragtolmove...", and one ran
--- off the screen; John: "Yes, build it"). The label is the AddOn and the
+-- off the screen; Dyre: "Yes, build it"). The label is the AddOn and the
 -- frame's name only: the hint's first part (before " · "), else the title.
 -- The instructions, the hint's other parts and the default ones, are a
 -- tooltip while frames are unlocked. A label near a screen edge is anchored
@@ -424,7 +424,7 @@ local function HookLabelTooltip(widget)
 end
 
 -- The same label for an AddOn's own outline, one that is not a toolkit
--- widget (2.20.0; John: "you missed the soul shard widget": Warlock Tools
+-- widget (2.20.0; Dyre: "you missed the soul shard widget": Warlock Tools
 -- Forever's shard counter and Dyre's Shields Up's ring draw their own).
 -- DyresToolkit.SetOutlineLabel(frame, mover, label, opts): frame is the
 -- moved frame, mover its outline, label the outline's FontString. opts.addon
@@ -505,7 +505,7 @@ local function CreateMover(widget)
     mover.hint = mover:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     mover.hint:SetPoint("BOTTOM", mover, "TOP", 0, 2)
     mover.hint:SetText(OwnerPrefix(widget) .. (LabelParts(widget)))
-    -- The flip button (2.18.0; John, 2026-11-27: users "are going to want a
+    -- The flip button (2.18.0; Dyre, 2026-11-27: users "are going to want a
     -- way to flip the bar from vertical to horizontal in unlocked mode";
     -- "A button with an arrow going around"): on the outline's top-right
     -- corner, shown only on a bar laid out by LayoutButtons. The outline is
@@ -629,7 +629,7 @@ end
 
 -- Button bars, horizontal or vertical (2.18.0; a CurseForge player asked for
 -- MTF's portal and conjure bars: "Is it possible to add an option to change
--- the portal and conjure bars from horizontal to vertical?"; John,
+-- the portal and conjure bars from horizontal to vertical?"; Dyre,
 -- 2026-11-27: a Toolkit feature for every button bar). The orientation is
 -- saved in the widget's store (`orientation`: "vertical", else horizontal),
 -- so it is in the AddOn's own settings and profile part.
@@ -1054,7 +1054,7 @@ end
 -- of them changes; see WatchSettings), skip (2.19.0: size names to leave
 -- out, such as {"opacity"} for a bar whose Layout row brings its opacity
 -- sliders), resetName (2.18.1: the Reset row's
--- name, default the widget's title; John's client, 2026-11-27: a host page
+-- name, default the widget's title; Dyre's client, 2026-11-27: a host page
 -- calls the section "Shield display" while the title is "Dyre's Shields Up";
 -- feature flag WIDGET_RESET_NAME).
 DyresToolkit.WIDGET_RESET_NAME = 1

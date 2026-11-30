@@ -72,7 +72,7 @@
 
 ### 2.16.0: threat, tank, and swing moved to Dyre's Threat and Combat Tools
 
-Install the 2.16.0 test build. All checked by John on Forever, 2026-11-26, with DCT 1.0.0. The tank, threat, and swing checks moved to
+Install the 2.16.0 test build. All checked by Dyre on Forever, 2026-11-26, with DCT 1.0.0. The tank, threat, and swing checks moved to
 Dyre's Threat and Combat Tools' TESTING.md.
 
 - [x] Without Dyre's Threat and Combat Tools: no threat labels, no threat

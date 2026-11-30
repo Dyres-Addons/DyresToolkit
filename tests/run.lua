@@ -2075,7 +2075,7 @@ test("DIES avoids a side another AddOn writes on (Plater's target-of-target)", f
     local bar = healthBar({parent = plate})
     local _, side = toolkit.DrawPrediction(bar, "plate", 900, 500, STYLE)
     equal(side, "right", "nameplates: right of the bar")
-    -- John's screenshot: "[Juk'taz]" just right of the bar made "DIESJuk'taz ]".
+    -- Dyre's screenshot: "[Juk'taz]" just right of the bar made "DIESJuk'taz ]".
     plate.regions = {sideText(bar, "LEFT", "RIGHT")}
     _, side = toolkit.DrawPrediction(bar, "plate", 900, 500, STYLE)
     equal(side, "left", "moves to the free side")
@@ -2148,7 +2148,7 @@ test("DIES on Threat Plates leaves the side of its target-of-target, crowd contr
         return select(2, toolkit.DrawPrediction(found, "plate", 900, 500, STYLE, info))
     end
     equal(side(), "right", "nothing beside the bar: right, as before")
-    -- John's screenshot: "[ Juk'taz ]", the target-of-target text.
+    -- Dyre's screenshot: "[ Juk'taz ]", the target-of-target text.
     bar.TargetUnit = showing(true)
     equal(side(), "left")
     bar.TargetUnit = showing(false)
@@ -2179,7 +2179,7 @@ test("DIES on Plater leaves the side of its cast target name and its raid marker
     end
     equal(side(), "right")
     profile.castbar_target_show = true
-    equal(side(), "left", "John's profile: the cast's target right of the cast bar (side 6)")
+    equal(side(), "left", "Dyre's profile: the cast's target right of the cast bar (side 6)")
     profile.castbar_target_anchor = {side = 11}
     equal(side(), "right", "inside the cast bar: not in the way")
     profile.castbar_target_anchor = {side = 6}
@@ -2338,7 +2338,7 @@ test("the frame adapters find each AddOn's bar, Blizzard's last", function()
     equal(toolkit.RegisterBarAdapter("other", {name = "X", bar = function() end}), false)
 end)
 
--- The public API (John, 2026-10-31) ------------------------------------------------
+-- The public API (Dyre, 2026-10-31) ------------------------------------------------
 
 test("HealthBars.RegisterAdapter: another AddOn's bar comes first, nil falls through", function()
     local state = fixture()
@@ -3036,7 +3036,7 @@ test("class data: every class table is whole, and Agony's weights match WTF's ra
             assert(#check.ids > 0 and type(check.what) == "string", class .. " check")
         end
         if class ~= "WARLOCK" then
-            assert(data.checks and #data.checks > 0, class .. " lists what John checks in client")
+            assert(data.checks and #data.checks > 0, class .. " lists what Dyre checks in client")
         end
     end
     local warlock = toolkit.ClassSpells("WARLOCK")
@@ -3152,7 +3152,7 @@ test("class data: each new spell has its cited IDs, durations, intervals, and fl
     equal(table.concat(rogue.families.rupture.pointDuration, ","), "6,2", "6 + 2 per point")
     equal(druid.ranks[9853][4], 58, "WT's level")
     equal(druid.ranks[5570][4], nil, "a talent: no level in WT")
-    -- Every Forever-only ID is on John's check list.
+    -- Every Forever-only ID is on Dyre's check list.
     local checked = {}
     for _, class in ipairs(CLASSES) do
         for _, check in ipairs(toolkit.ClassSpells(class).checks or {}) do
@@ -3180,7 +3180,7 @@ end)
 -- Engine stage B (2.5.0): one owner per kind, the control tracker ------------------
 
 -- Every AddOn named in these tests is a Dyre's AddOn unless listed here.
--- Settings sections (2.17.0; John: class AddOns pass every bundled setting
+-- Settings sections (2.17.0; Dyre: class AddOns pass every bundled setting
 -- through to the AddOn that owns it).
 local function sectionWorld(state)
     local made = {}
@@ -3693,9 +3693,9 @@ test("the Focus box: Fear on your focus shows there, not twice; its click fears 
     equal(state.drivers[box], "hide", "no box until focus works")
 end)
 
--- 2.18.2 (John, DDT 1.8.1 on Forever: "no matter how many different mobs I
+-- 2.18.2 (Dyre, DDT 1.8.1 on Forever: "no matter how many different mobs I
 -- fear, the timer says the same number, even if I delay 2-3 seconds between
--- them"). Fear is on several mobs at once on Forever (John: "It's always
+-- them"). Fear is on several mobs at once on Forever (Dyre: "It's always
 -- multi-cast"), so each mob keeps its own row, read from its own unit.
 test("two Fears 3 s apart on two mobs: a row each, on its own mob, gone after its own rank's time", function()
     local state = fixture()
@@ -3724,7 +3724,7 @@ test("two Fears 3 s apart on two mobs: a row each, on its own mob, gone after it
     equal(tracker.rows[2].guid, nil)
 end)
 
--- John's screenshot (DDT 1.8.1): one Pygmy Tide Crawler in the Focus box and
+-- Dyre's screenshot (DDT 1.8.1): one Pygmy Tide Crawler in the Focus box and
 -- again on a row, both "Fear 7 s". A mob locked by its plate key while your
 -- focus reads by GUID is still your focus: the row hides behind the box.
 test("a Fear row on your focus's plate hides behind the Focus box, whatever its key", function()
@@ -3765,7 +3765,7 @@ test("without focus, a row goes as soon as its read aura is gone", function()
     equal(row.guid, nil, "broke early: gone")
 end)
 
--- 2.18.2 (John: "when the mob runs out of range (inevitable), it just shows
+-- 2.18.2 (Dyre: "when the mob runs out of range (inevitable), it just shows
 -- the mobs name, loses all info about the mob"): the time left counts down
 -- from the cast, also where focus works and auras cannot be read.
 test("a feared mob that leaves range counts down from the cast", function()
@@ -3977,7 +3977,7 @@ test("MTF's Polymorph bar: one row, its exact names, and a new sheep replaces th
         .. "/tm [@focus,harm,nodead] !5\n/use [@focus,harm,nodead] Polymorph", "MTF 1.2.3's macro")
 end)
 
--- John, 2026-11-15 (an MTF player report): a Polymorph first cast in combat
+-- Dyre, 2026-11-15 (an MTF player report): a Polymorph first cast in combat
 -- had no click; the click is now set once, from when you know Polymorph.
 test("fixedClick: the click is there before any cast, so a sheep first cast in combat clicks", function()
     local state = fixture()
@@ -4196,7 +4196,7 @@ test("a DoT lists the mob it was aimed at as it started, not the one you tabbed 
     equal(row.shown, false)
 end)
 
--- John, DDT 1.0.1 on Forever, 2026-11-14: a mouseover Serpent Sting at a mob
+-- Dyre, DDT 1.0.1 on Forever, 2026-11-14: a mouseover Serpent Sting at a mob
 -- he was not targeting did not show (the name matched his target first).
 -- The aura confirm (2026-11-16, from his DoT probe): the mob is the one that
 -- gets an aura added after the cast; else the Twin rule.
@@ -4660,7 +4660,7 @@ test("the pinned rows' outline width: 3 px by default, 0 draws none, at most 20,
 end)
 
 -- 2.10.3 (treadpool, a DDT player, 2026-11-17: "only showed the DoTs that are
--- actively ticking"; John: "Yes, build it").
+-- actively ticking"; Dyre: "Yes, build it").
 test("hide empty slots: no placeholders and no pinned clicks; the aura slots stay", function()
     local state = fixture()
     dotWorld(state)
@@ -4693,7 +4693,7 @@ test("hide empty slots: no placeholders and no pinned clicks; the aura slots sta
     equal(#tracker.pinned.target.placeholders, count, "only true counts")
 end)
 
--- 2.9.2 (John, 2026-11-14): "the first dot where I positioned it, the second
+-- 2.9.2 (Dyre, 2026-11-14): "the first dot where I positioned it, the second
 -- to render above it".
 local function castLines(row)
     local lines = {}
@@ -4821,7 +4821,7 @@ test("panel frame switch: store.frame false clears every row's background and bo
     equal(border, 0)
 end)
 
--- John, 2026-11-21: "each needs it's own config (size, border width, etc.)";
+-- Dyre, 2026-11-21: "each needs it's own config (size, border width, etc.)";
 -- "The show mob health checkbox, and text config ... are missing from the
 -- Target/Focus/Others boxes".
 test("per-panel settings: store.panels overrides health, health text, frame, outline, and sizes per panel", function()
@@ -5707,7 +5707,7 @@ test("WTF at 10 draws over Dyre's Debuff Tracker at 5; its rows show the active 
     assert(ddt)
 end)
 
--- Proc cues (unreleased, 2.11.0; John, 2026-11-18) ------------------------------------
+-- Proc cues (unreleased, 2.11.0; Dyre, 2026-11-18) ------------------------------------
 
 -- Missile Barrage, as Mage Tools Forever will pass it: talents 400588 and
 -- 1326083, buff 400589, 44401 a spare candidate; 5143 (Arcane Missiles) is a
@@ -6087,7 +6087,7 @@ test("proc cues: each class proc claims its owner kind for the registering AddOn
         "a lower claim (a stand-alone copy) does not take it")
 end)
 
--- Warrior's usable procs (DSU's request, John, 2026-11-19): not buffs; the
+-- Warrior's usable procs (DSU's request, Dyre, 2026-11-19): not buffs; the
 -- game makes the ability usable for a few seconds.
 local OVERPOWER, REVENGE = 7384, 6572
 local function warriorProcs()
@@ -6308,7 +6308,7 @@ end)
 
 -- 2.16.0, a CurseForge player's report (2026-11-27): on Forever
 -- GetRealmName() gave "", so the profile had no key and import refused.
--- 2.19.0, John's client: UnitFullName's second value is the surname on
+-- 2.19.0, Dyre's client: UnitFullName's second value is the surname on
 -- Forever, so it is never the realm ("Why does Locus have 2 profiles?").
 test("profiles 2.19.0: the character key never uses the surname and never changes once kept", function()
     local state = fixture()
@@ -6437,7 +6437,7 @@ test("proc cues: without the talent, no arcs, no sound, no aura read, and the ro
     equal(next(state.auraSounds), nil)
     equal(layout.rows[1], rows.header, "the section header comes first")
     equal(rows.header.header, "Procs")
-    -- 2.17.0 (John: "I expect to see every setting available ... but only
+    -- 2.17.0 (Dyre: "I expect to see every setting available ... but only
     -- enabled if I have it. Not a generic banner").
     equal(rows.header:IsShown(), true, "listed")
     for _, part in ipairs({"arc", "sound", "choice"}) do

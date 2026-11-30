@@ -1,6 +1,6 @@
 local addonName, ns = ...
 
--- Main-hand weapon enchants (2.21.0; John, 2026-11-28, for Warlock Tools
+-- Main-hand weapon enchants (2.21.0; Dyre, 2026-11-28, for Warlock Tools
 -- Forever's Spellstone and Firestone, which are main-hand imbues on
 -- Forever: "Once created and one is in your bag and it's not applied, we
 -- show the 'glow' reminder around the icon in the bar"). Shared here so

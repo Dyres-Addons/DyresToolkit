@@ -206,7 +206,7 @@ test("profiles: each character's profile holds a part per AddOn; the live settin
     -- 2.16.0: the toolkit registers no part of its own.
     equal(table.concat(state.toolkit.ProfileParts(), ","), "DyresCombatTools,MageToolsForever")
     equal(entry.parts.DyresToolkit, nil)
-    -- The account-wide settings are not in a profile (John: "user-centric").
+    -- The account-wide settings are not in a profile (Dyre: "user-centric").
     equal(type(state.env.DyresToolkitDB.grid), "boolean")
     for _, part in pairs(entry.parts) do
         equal(part.grid, nil)
@@ -631,7 +631,7 @@ test("profiles: the Profile section names this character and works through popup
     equal(RowButton(), copy, "the same button")
     equal(copy.shown, true)
     equal(#copy.points, 1)
-    -- This character first and chosen, Copy grey (John, 2026-11-15).
+    -- This character first and chosen, Copy grey (Dyre, 2026-11-15).
     local defaults = state.toolkit.PROFILE_DEFAULTS
     equal(source:GetValue(), "Dyre - Forever")
     equal(source.choices[1], "Dyre - Forever")

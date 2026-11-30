@@ -5,7 +5,7 @@
 Dyre's Toolkit is a WoW: Forever library AddOn: the code Dyre's AddOns share
 (author-approved, 2026-10-19). From 2.9.0 to 2.15.1 it also had threat,
 tank, and swing features of its own; 2.16.0 moved them to Dyre's Threat and
-Combat Tools (John, 2026-11-26), so on its own it again shows nothing in
+Combat Tools (Dyre, 2026-11-26), so on its own it again shows nothing in
 combat and plays no sounds. It
 holds one layout mode for every Dyre's AddOn, the grid and snap to grid, snapping across
 AddOns, a minimap button with a menu, and the "Dyre's AddOns" settings home.
@@ -14,7 +14,7 @@ lookups, focusWorks, and the health-bar block and DIES badge (Dyre's Debuff
 Tracker phase 1, coordinator-approved 2026-10-30).
 Sounds stay in Dyre's Sounds, apart for licensing (author): never copy its
 files here; use its library (the global `DyresSounds`) when it is loaded
-(John, 2026-11-11). The coordinating
+(Dyre, 2026-11-11). The coordinating
 session owns this repository as shared infrastructure. Keep this feature set;
 do not add speculative features without agreement.
 
@@ -68,10 +68,10 @@ and `/dyretoolkit`; chat prefix `Dyre:`. ("DTF" was dropped: crude slang.)
   size (GRID_EDGE_REACH; 8 at 32) of a grey line goes onto it; else the box
   stays where it was dropped. A neighbor in reach (magnetic snapping) comes
   before the grid. A Shift-dragged group snaps to the grid by its outer box.
-- Outline labels (2.20.0; John's layout-mode shot, 2026-11-27:
+- Outline labels (2.20.0; Dyre's layout-mode shot, 2026-11-27:
   the Buff Reminders and Warlock Tools Forever labels drew on top of each
   other, "Buff Dragtolmove...", and Crowd Control's ran off the screen;
-  John: "Yes, build it"; then 2026-11-28, "try the acronym (e.g. DBR)"):
+  Dyre: "Yes, build it"; then 2026-11-28, "try the acronym (e.g. DBR)"):
   the prefix is the AddOn's short form (`ns.AddOnAcronym`: the folder
   name's capitals, WSK for WeaponSkillsForever; else the title as before),
   and the DoT tracker's panels get labels too (DotTracker.lua
@@ -86,7 +86,7 @@ and `/dyretoolkit`; chat prefix `Dyre:`. ("DTF" was dropped: crude slang.)
   the center from `ns.FrameCenter` (Layout.lua's anchor read, no GetCenter
   on a placed frame) and `GetStringWidth`; at unlock and after a drag.
   `DyresToolkit.SetOutlineLabel(frame, mover, label, {addon, name, tips,
-  locked, gap})` (`OUTLINE_LABEL_VERSION` 1; John: "you missed the soul
+  locked, gap})` (`OUTLINE_LABEL_VERSION` 1; Dyre: "you missed the soul
   shard widget") gives an AddOn's own outline (WTF's shard counter, DSU's
   ring) the same short label, tooltip, and edge rule; it returns a function
   to place the label again at unlock.
@@ -115,7 +115,7 @@ and `/dyretoolkit`; chat prefix `Dyre:`. ("DTF" was dropped: crude slang.)
   (ns.ShortName); other names stay. The in-game AddOn list keeps the full
   TOC titles (author: "for the addon list, this is fine").
 
-### Master switches (2.17.0; John, 2026-11-27)
+### Master switches (2.17.0; Dyre, 2026-11-27)
 
 - Proc cues: "Add the Procs master switch". The proc store has `enabled`
   (SanitizeProcs: false only when turned off). Every arc and sound goes
@@ -133,7 +133,7 @@ and `/dyretoolkit`; chat prefix `Dyre:`. ("DTF" was dropped: crude slang.)
   claims stay. Before 2.17.0 a player with the bar off kept the macros and
   the announcements; updating removes those macros at the next Refresh.
 
-- Proc rows listed, greyed until known (John, 2026-11-27: "I expect to see
+- Proc rows listed, greyed until known (Dyre, 2026-11-27: "I expect to see
   every setting available for warlocks, but only enabled if I have it. Not
   a generic banner"): AddProcSettings lists every proc of the player's
   class, its header, the master, and the arc size rows, always shown; a
@@ -142,7 +142,7 @@ and `/dyretoolkit`; chat prefix `Dyre:`. ("DTF" was dropped: crude slang.)
   greyed while no proc is known. Before 2.17.0 these rows were hidden until
   known (and the size rows added only when a talent was known at build).
 
-- Greyed button labels (John, 2026-11-27: "the inconsistent label
+- Greyed button labels (Dyre, 2026-11-27: "the inconsistent label
   enable/disable"): on Forever a greyed button row keeps a gold label
   (Classic Era's EvaluateState calls DisplayEnabled, 758-764; Forever's does
   not, seen in client). `GreyButtonLabel(initializer)` greys the label with
@@ -152,10 +152,10 @@ and `/dyretoolkit`; chat prefix `Dyre:`. ("DTF" was dropped: crude slang.)
   links, and the profile Copy row; every Dyre's AddOn calls it on its own
   greyed button rows.
 
-### Button bars, horizontal or vertical (2.18.0; John, 2026-11-27)
+### Button bars, horizontal or vertical (2.18.0; Dyre, 2026-11-27)
 
 A CurseForge player on MTF: "Is it possible to add an option to change the
-portal and conjure bars from horizontal to vertical?"; John: a Toolkit
+portal and conjure bars from horizontal to vertical?"; Dyre: a Toolkit
 feature for every button bar (MTF Conjure and Portals, WTF Stones, DBR
 Aspect bar, DCT tank bar). Widgets.lua; CONTRACT stays 2
 (`BAR_LAYOUT_VERSION` 1, a feature test).
@@ -175,7 +175,7 @@ Aspect bar, DCT tank bar). Widgets.lua; CONTRACT stays 2
   checkbox where the client has no dropdown.
 - An AddOn with an older toolkit keeps its own horizontal layout.
 - Opacity in and out of combat (2.19.0; MTF player user_kegtgryr84rvp31h on CurseForge: the Portals and
-  Conjure bars "0% in-combat, 80% out-of-combat (100% mouse-over)"; John,
+  Conjure bars "0% in-combat, 80% out-of-combat (100% mouse-over)"; Dyre,
   2026-11-27: every bar, "Get rid of the checkbox, always at least 80%
   opacity (or the out-of-combat opacity, whichever is higher) on mouseover;
   that solves the problem", and "Set both the in and out of combat sliders
@@ -192,7 +192,7 @@ Aspect bar, DCT tank bar). Widgets.lua; CONTRACT stays 2
   secure buttons). `widget:GetBarOpacity(which)`, `SetBarOpacity(which,
   value)`. `AddWidgetSettings` `opts.skip = {"opacity"}` drops a bar's plain
   Opacity slider. Not checked in client yet.
-- The flip button (John, 2026-11-27: users "are going to want a way to flip
+- The flip button (Dyre, 2026-11-27: users "are going to want a way to flip
   the bar ... in unlocked mode"; "A button with an arrow going around"):
   `mover.flip`, a 24 px button at the outline's top-right corner, shown
   only after LayoutButtons, with the model rotate arrow
@@ -202,10 +202,10 @@ Aspect bar, DCT tank bar). Widgets.lua; CONTRACT stays 2
   Layout row registered for that widget. On the outline, never on the bar's
   own (secure) buttons, whose clicks cast spells. Look not yet seen in game.
 
-### Main-hand weapon enchants (unreleased, 2.21.0; John, 2026-11-28)
+### Main-hand weapon enchants (unreleased, 2.21.0; Dyre, 2026-11-28)
 
 For Warlock Tools Forever's Spellstone and Firestone, which on Forever are
-main-hand imbues (60 min), not Classic's off-hand items. John: left-click
+main-hand imbues (60 min), not Classic's off-hand items. Dyre: left-click
 applies, right-click creates (as the other stone buttons), and "Once
 created and one is in your bag and it's not applied, we show the 'glow'
 reminder around the icon in the bar". The reader is here so Dyre's Buff
@@ -226,9 +226,9 @@ Weapons.lua; `WEAPON_ENCHANT_VERSION` 1 is the feature test.
   is secret in combat, which events fire, and what it reports with a stone
   and an oil stacked.
 
-### Settings sections (2.17.0; John, 2026-11-26)
+### Settings sections (2.17.0; Dyre, 2026-11-26)
 
-John: class AddOns that bundle other Dyre's AddOns "should surface every
+Dyre: class AddOns that bundle other Dyre's AddOns "should surface every
 setting in the wrapped addon's settings, and just pass-through the setting
 to the wrapped addon"; the setting stays on the wrapped AddOn's own page
 too. This replaces AddSettingsLink pages in MTF and WTF (the 2026-10-22
@@ -237,14 +237,14 @@ Settings.lua; CONTRACT stays 2 (`SETTINGS_SECTIONS_VERSION`, a feature
 test: 1 the sections, 2 also `opts.variable` on AddWidgetSettings and
 AddProcSettings, and AddProcSettings `opts.keys`, a list of proc keys to
 keep; DBR's request, 2026-11-27: those helpers name their own variables, so
-on a host page they must take ctx.variable too). 3 (John, 2026-11-27, fit and finish): ctx.part
+on a host page they must take ctx.variable too). 3 (Dyre, 2026-11-27, fit and finish): ctx.part
 "all" (default), "master" (only the section's top switch: hosts put every
 section's switch on their top page; "the top-level disable for each section
 should be on the top-level MTF panel"), "rest" (everything else, on the
 host's sub-page); `part = "master"` with the owner missing adds nothing (the
 sub-page has the link and primer). AddWidgetSettings and AddProcSettings
 take `opts.modify`: their rows are greyed while it gives false. The owner's
-rule (John: "when the top-level is off, the settings that are controlling a
+rule (Dyre: "when the top-level is off, the settings that are controlling a
 disabled feature should be disabled too"; his screenshot: DBR greyed only
 the rows right under Enable): a row is greyed while ANY switch above it is
 off, the section's top switch included, also on a page where that switch
@@ -275,7 +275,7 @@ AddProcSettings take `opts.watch` for it.
   serves both pages. Both pages' rows use the owner's get and set on its
   live tables; only one page shows at a time, and a page reads its values as
   it draws.
-- Primer box (John, 2026-11-27: when a bundled AddOn is missing, "there
+- Primer box (Dyre, 2026-11-27: when a bundled AddOn is missing, "there
   should be a message box on those panels telling people" what they get if
   they install it): `AddSettingsSection`'s `primer` text shows in a box above
   the link only while the owner is missing (no section registered, not
@@ -333,7 +333,7 @@ AddProcSettings take `opts.watch` for it.
   (`ns.AddDefaultTick`, as MTF's and WTF's), and "Reset size"; `opts.labels`,
   `opts.tooltips`, `opts.resetLabel`, `opts.resetTooltip`, and (2.18.1,
   flag `WIDGET_RESET_NAME`) `opts.resetName`, the Reset row's name, default
-  the widget's title (John's client, 2026-11-27: one name per section, so a
+  the widget's title (Dyre's client, 2026-11-27: one name per section, so a
   host page's row says "Shield display", not "Dyre's Shields Up").
   `AddDefaultTick(initializer, {min, max, default})` (2.2.0) puts the same
   gold default mark on an AddOn's own slider.
@@ -371,7 +371,7 @@ stays 2, so a dependent checks that the functions it uses exist.
   look: the mob a cast goes to as it starts, with `units`, `memory`,
   `secretHostile`, `allowDead`, `stopAtName`, `stopAt`, `plateKey`, so WTF's
   tracker, WTF's Control bar, and MTF's chain each keep their own rules.
-- Plate keys (2.6.0; John, 2026-11-09, on two WTF player reports; not yet
+- Plate keys (2.6.0; Dyre, 2026-11-09, on two WTF player reports; not yet
   checked in client): creature GUIDs are secret in instances, so
   `MobKey(unit)` gives the GUID, else the plate memory's, else
   `plate:nameplateN` (`PlateToken`, `PlateKey`, `KeyPlate`). `FindUnit` takes
@@ -409,20 +409,20 @@ stays 2, so a dependent checks that the functions it uses exist.
   draws with a secret or no health, or on a vertical bar. The caller
   redraws on its events, and once more on the next frame after
   NAME_PLATE_UNIT_ADDED. Textures/Stripes.tga is a byte copy of WTF
-  1.4.0's (John's art, its scripts/make_stripes.py). The look keeps WTF
+  1.4.0's (Dyre's art, its scripts/make_stripes.py). The look keeps WTF
   1.4.0's numbers (lighten within 0.15, outline 40% lighter and +30%
   alpha, levels +1/+0, badge +12, sizes 14/11/10, UI scale); its tests are
   ported.
-- DIES side (John's screenshot, 2026-10-30, "DIESJuk'taz ]": Threat Plates'
+- DIES side (Dyre's screenshot, 2026-10-30, "DIESJuk'taz ]": Threat Plates'
   target-of-target text "[ name ]", 30 px right of the bar, on in his Era
   profile). A side is taken when the adapter says so (`busy`, from each
   AddOn's Era source): Threat Plates, right while its target-of-target text,
   crowd-control icons (widgets.Auras.CrowdControl), or threat widget show,
   left while the threat widget shows (in groups); Plater, the side of its
   cast target name from the profile (castbar_target_show and
-  castbar_target_anchor sides 1-3 left, 5-7 right; John's: 6) and the raid
+  castbar_target_anchor sides 1-3 left, 5-7 right; Dyre's: 6) and the raid
   marker's side while its icon shows. A player's own place wins (2.6.0;
-  John, 2026-11-09, "DIES centered in the middle of the target frame"):
+  Dyre, 2026-11-09, "DIES centered in the middle of the target frame"):
   style `side` "left", "right", "inside", "center", "above", or "below",
   plus `x` and `y` offsets (whole, at most 200), the owner's store keys
   `diesPlace`/`diesX`/`diesY` (target and focus) and `plateDiesPlace`/
@@ -432,15 +432,15 @@ stays 2, so a dependent checks that the functions it uses exist.
   GetLeft or GetCenter; a secret anchor is never compared). Then the other
   side, then inside the bar's right end. A caller's `style.side` wins.
   Platynator keeps its 22 px place (its layout is per design; checked in
-  client by John).
-- Clipping frames (2.6.0; John's screenshot, 2026-11-09: EllesmereUI's
+  client by Dyre).
+- Clipping frames (2.6.0; Dyre's screenshot, 2026-11-09: EllesmereUI's
   target frame showed the block and no DIES): when a frame above the bar
   clips its children (EllesmereUI 9.8.3's bar clip, the whole unit frame),
   the badge and the gate go on a holder made on that frame's parent, at its
   level + 25, shown and hidden with the block (the overlay's OnShow and
-  OnHide). The badge is still placed from the bar. Checked in client by John
+  OnHide). The badge is still placed from the bar. Checked in client by Dyre
   on Forever, 2026-11-09: DIES left of EllesmereUI's target frame, in a fight.
-- Public HealthBars API (John, 2026-10-31: in 2.4.0; docs/HEALTHBARS_API.md):
+- Public HealthBars API (Dyre, 2026-10-31: in 2.4.0; docs/HEALTHBARS_API.md):
   `DyresToolkit.HealthBars`, `API_VERSION` 1, no new global. For outside
   AddOns: `RegisterAdapter{name, plate, unit, side, anchor, strata, level,
   avoid, suppress}` (before the built-in adapters; nil falls through; one
@@ -455,11 +455,11 @@ stays 2, so a dependent checks that the functions it uses exist.
   AddOn wins for its class; lead, 2026-11-01),
   `NotifyChanged(addon, unit, guid)`. Every outside function runs in pcall;
   a failing one is off until reload. Its chat line shows only in debug mode
-  (`/dyre debug`, session-only, lists the failures so far; John,
+  (`/dyre debug`, session-only, lists the failures so far; Dyre,
   2026-10-31: players cannot fix it). Badge place order: the caller's
   `style.side`, then the adapter's anchor, its side, then the toolkit's own.
 - No byte-for-byte copy tests of toolkit files, here or in a dependent
-  (John, 2026-10-30): a dependent's suite loads ../DyresToolkit when it is
+  (Dyre, 2026-10-30): a dependent's suite loads ../DyresToolkit when it is
   there and its vendored copy only in CI. Additions are still preferred over
   edits to Core.lua, Layout.lua, Widgets.lua, Settings.lua, and Minimap.lua.
 
@@ -470,7 +470,7 @@ Switch-over (not in 2.4.0; each owner session, in its own release):
   `FindUnit`, focusWorks with `NoteFocusWorks`, and `/mtf reset_focus`
   calling `ResetFocusWorks`. Its Polymorph bar later moves to Dyre's Debuff
   Tracker.
-- WTF (John, 2026-10-30: switches in 1.4.1, by the WTF session): drops
+- WTF (Dyre, 2026-10-30: switches in 1.4.1, by the WTF session): drops
   AuraEngine.lua, Core's plate memory and focusWorks, its ReadGUID and cast
   lock copies, and Predict's adapters and drawing; keeps contract 1 for its
   movables and `## OptionalDeps`, with the features that need 2.4 off
@@ -479,19 +479,19 @@ Switch-over (not in 2.4.0; each owner session, in its own release):
   AuraContainer made by toolkit code shows auras in combat with no taint
   blamed on DyresToolkit (as in 2.2.1).
 
-### Profiles (unreleased, 2.10.0; John, 2026-11-15)
+### Profiles (unreleased, 2.10.0; Dyre, 2026-11-15)
 
 A player: "some kind of profile options so I don't have to set it up
-separately for each character." John's model (docs/PROFILES.md quotes it
+separately for each character." Dyre's model (docs/PROFILES.md quotes it
 whole): each character has one profile, its own, with today's settings kept;
 no switching and no shared profile; copy another character's settings or
 the Defaults; export and import as text. An AddOn cannot write files, so
-text only. Then John: "what I want is profiles to be entirely owned by the
+text only. Then Dyre: "what I want is profiles to be entirely owned by the
 Toolkit. Settings for every Dyre addon, positions of every widget and visual,
 sound selections, everything." So one "Dyre's Toolkit Profile" per
 character, with a part per AddOn; each AddOn keeps its live settings in its
-own SavedVariables (John chose this); account-wide settings are not in it
-(John: "user-centric, not per character"); applied live (John: "Live apply
+own SavedVariables (Dyre chose this); account-wide settings are not in it
+(Dyre: "user-centric, not per character"); applied live (Dyre: "Live apply
 would be cooler"). The family rule "the engine never owns SavedVariables"
 has this exception: the profile copies live in DyresToolkitDB.profiles.
 
@@ -504,7 +504,7 @@ has this exception: the profile copies live in DyresToolkitDB.profiles.
   `Others`, `Label`, `CopyFrom(key or PROFILE_DEFAULTS)`, `Export`,
   `Import(text)`, `Snapshot`, `Apply`.
 - The key (`ns.CharacterKey`): kept in `DyresToolkitCharDB.profileKey` once
-  made, so it never changes (2.19.0; John, 2026-11-27: "Why does Locus have
+  made, so it never changes (2.19.0; Dyre, 2026-11-27: "Why does Locus have
   2 profiles?"). Made from GetRealmName(), else GetNormalizedRealmName();
   with neither, the one saved profile of this name and class, else the name
   alone. Never UnitFullName's second value: on Forever it is the surname
@@ -536,11 +536,11 @@ has this exception: the profile copies live in DyresToolkitDB.profiles.
   then RefreshThreat, RefreshBar, ApplyMarkerOrder, ApplyPullDisplay, and
   CheckPetTaunt.
 - `ns.AddProfileSettings(category, layout)`, the toolkit's page only: a
-  header "Profile: Name - Realm (Class)" (John: not seeing this character
+  header "Profile: Name - Realm (Class)" (Dyre: not seeing this character
   "is disconcerting"), "Copy settings from" (this character first, marked
   "(this character)" and chosen at first, then Defaults, then the others,
-  with class; Copy grey while this character is chosen, John, 2026-11-15)
-  with a Copy button at the dropdown's right (John, 2026-11-15; the
+  with class; Copy grey while this character is chosen, Dyre, 2026-11-15)
+  with a Copy button at the dropdown's right (Dyre, 2026-11-15; the
   client has no such row, so `AttachRowButton` wraps the row initializer's
   InitFrame and Resetter: the list pools row frames, so the button shows
   only while the frame draws that row; without those methods, a Copy row),
@@ -557,9 +557,9 @@ has this exception: the profile copies live in DyresToolkitDB.profiles.
   after the Toolkit, with a `refresh` for live apply (or none, and the
   player is asked to reload).
 
-### Named profiles (2.19.0; John, 2026-11-27)
+### Named profiles (2.19.0; Dyre, 2026-11-27)
 
-John: "most of the Dyre's settings are applicable across characters,
+Dyre: "most of the Dyre's settings are applicable across characters,
 especially the positioning of everything"; he first chose one shared
 profile ("Yes, build it"), then, before release: "let users create a new
 profile they can name, and select which profile they use". This reverses
@@ -573,9 +573,9 @@ over `pending`; a named profile is also a "Copy settings from" source. The
 test build's `DyresToolkitDB.shared` becomes the profile "Shared". No
 dependent change is needed. Not checked in client yet.
 
-### Proc cues (unreleased, 2.11.0; John, 2026-11-18)
+### Proc cues (unreleased, 2.11.0; Dyre, 2026-11-18)
 
-John: "It would be nice if there was a shared engine that multiple classes
+Dyre: "It would be nice if there was a shared engine that multiple classes
 can use for their procs, but the class-specific stuff stayed closer to its
 own class-specific addon ... the visual on-screen representation of procs
 that make certain abilities hit better is a general need; what those are
@@ -588,7 +588,7 @@ the caster) while a proc's buff is up and plays a sound when it appears,
 both in combat. Additions only: CONTRACT stays 2, so a dependent checks
 that the functions exist.
 
-The client (John, 2026-11-18, after a review of SpellActivationOverlay,
+The client (Dyre, 2026-11-18, after a review of SpellActivationOverlay,
 SAO: "DSU is the right home for our 'spell activation overlays'; we already
 do this for the shields, which is an activation overlay, across various
 classes"; "build the catalog one set of classes at a time, starting with a
@@ -596,10 +596,10 @@ simple set of mage, warlock, paladin, and warrior overlays, in DSU"): Dyre's
 Shields Up holds every class's proc data and art and is the one caller of
 `RegisterProcs`; Mage Tools Forever and Warlock Tools Forever hold none
 (their unreleased proc entries moved there). The engine stays here, so
-another AddOn can still use it. DSU steps aside when SAO is loaded (John:
+another AddOn can still use it. DSU steps aside when SAO is loaded (Dyre:
 "We'll plan to coexist"); that is DSU's rule, not the engine's.
 
-The home moves to Dyre's Buff Reminders (2.12.0; John, 2026-11-20: "I do
+The home moves to Dyre's Buff Reminders (2.12.0; Dyre, 2026-11-20: "I do
 not want users to have to go to DBR to change the chime sounds for Overpower
 and Revenge, when the visual arc toggle lives in DSU"; DBR is "a better fit
 for all buffs/procs (procs are really short-term triggered buffs) chimes and
@@ -670,7 +670,7 @@ Chimes); DSU 1.5.0 keeps the shields only. The engine's additions
   while its talent is known, tooltips ending with `proc.tooltip`; variables
   `DYRE_<ADDON>_PROC_<KEY>_ARC`, `_SOUND`, `_SOUND_CHOICE` (uppercase).
   The sound switch's default is `ProcSoundDefault(proc)`: on, unless the
-  proc has `soundOn = false` (DSU's Clearcasting, John, 2026-11-20, as DBR's
+  proc has `soundOn = false` (DSU's Clearcasting, Dyre, 2026-11-20, as DBR's
   "off, the game already plays a sound for it"); `SanitizeProcs` uses it for
   an unset or non-boolean switch, and the setting's default matches.
   Then `AddWidgetSettings` for the arcs ("Proc arc size", Reset size) only
@@ -679,7 +679,7 @@ Chimes); DSU 1.5.0 keeps the shields only. The engine's additions
   sound plays it once.
 - The AddOn's profile `refresh` calls `ReapplyWidgets(addon)` (place, size)
   and then `handle.Apply()`.
-- One cue per proc for the family (John, 2026-11-18: Nightfall moves to WTF
+- One cue per proc for the family (Dyre, 2026-11-18: Nightfall moves to WTF
   on this engine, while Dyre's Buff Reminders' Proc Chimes has its own
   Nightfall sound): `RegisterProcs` claims the Owners kind
   `PROC_KIND_PREFIX .. key` ("proc:nightfall") for the AddOn at
@@ -739,7 +739,7 @@ Chimes); DSU 1.5.0 keeps the shields only. The engine's additions
     containers still draw the arcs.
   - Events only: no OnUpdate, no timers, no polling (tests/run.lua checks
     the file).
-- Art (John, 2026-11-18: "I would prefer if each client of the 'toolkit
+- Art (Dyre, 2026-11-18: "I would prefer if each client of the 'toolkit
   platform' APIs could provide their own artwork instead of having all art
   across all addins baked into the toolkit"; he took the three
   recommendations: a plain fallback here, art per proc with a spec default,
@@ -769,7 +769,7 @@ Chimes); DSU 1.5.0 keeps the shields only. The engine's additions
   lightning (moved to Mage Tools Forever, then to Dyre's Shields Up with
   the proc data), and before that copies of Dyre's Shields
   Up's ShieldArc.tga, whose ratios every proc art keeps.
-- Stacks (John, 2026-11-18, from players of other proc AddOns: "Fingers of
+- Stacks (Dyre, 2026-11-18, from players of other proc AddOns: "Fingers of
   frost procs should drop one side when 1 stack is consumed"): a proc with
   `stacks` N (whole, 2 to 10) shows the left arc from one stack and the
   right arc only at N. AddOn code cannot read the count in combat, so the
@@ -787,7 +787,7 @@ Chimes); DSU 1.5.0 keeps the shields only. The engine's additions
   added plays; a stack used has no trigger: the right arc going is its cue.
   Not checked in client (no Frost Mage to test with; Frost checks never
   hold a release).
-- Usable procs (unreleased; Dyre's Shields Up's request, John, 2026-11-19:
+- Usable procs (unreleased; Dyre's Shields Up's request, Dyre, 2026-11-19:
   "yes, send it to the coordinator; skip Paladin for now"): Warrior
   Overpower (7384) and Revenge (6572) are not buffs; the game makes the
   ability usable for a few seconds. A proc with `usable` = the rank 1 spell
@@ -845,7 +845,7 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
   exactly, and MTF 1.2.3's Polymorph text once focus works. Its chained /tm
   is WTF's `[@focus...][@mouseover...][harm,nodead] !5`, not MTF's
   `; `-separated form: the same mob, other text.
-  The focus lines (2.9.0; John, 2026-11-12, from MTF player brainsenhh:
+  The focus lines (2.9.0; Dyre, 2026-11-12, from MTF player brainsenhh:
   "Once in battle, the polymorph macro doesn't work and the timer doesn't
   show"; the old `/focus [@mouseover,harm,nodead][nocombat,harm,nodead]`
   kept a dead first focus in combat, so `/use [@focus,exists,harm,nodead]`
@@ -853,30 +853,30 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
   580, classic_era 576) does `if not target or target == "focus" then
   target = action end; FocusUnit(target)`: a `@focus` clause runs
   FocusUnit(""), which focuses your target, so no clause can keep the
-  focus (John's test of `[@focus,harm,nodead]`: "it ignores the fact that
+  focus (Dyre's test of `[@focus,harm,nodead]`: "it ignores the fact that
   @focus is set ... and changes focus"). So the line matches only when the
   focus must change: `/focus [@mouseover,harm,nodead][@focus,noharm]
-  [@focus,dead]` (John tested in client: "No focus, something targeted or
+  [@focus,dead]` (Dyre tested in client: "No focus, something targeted or
   mouseover sets focus. Once focus is set, it's locked on, which is what we
   want."). A missing focus matches `noharm` (DQT saw noharm true with no
   unit). The trade-off: with no focus, a friendly or dead target becomes the
   focus (the `/use` line then casts nothing). Before it, only while focus
-  works, `/clearfocus [mod:shift][btn:2]` (John: "someone can shift-click,
+  works, `/clearfocus [mod:shift][btn:2]` (Dyre: "someone can shift-click,
   clear and retarget something"; 2026-11-13: "make it so the user can use
   shift or right-click to get the switching focus behavior"; `btn:2` is an
   action button's right-click; a key binding is always button 1, so a key
   clears only with Shift; no dead test: "Focus is auto-lost if the mob
-  dies"). No `exists` in the focus macros (John, 2026-11-12: "exists is a
+  dies"). No `exists` in the focus macros (Dyre, 2026-11-12: "exists is a
   no-op, drop it"; `harm` is false with no unit): `/tm [@focus,harm,
   nodead] !N`, `/use [@focus,harm,nodead] Spell`; MarkLine gives
   `/tm [@unit,harm,nodead] !N`. Kept on purpose: Control.lua's recast
   (`FocusRecastMacro`), DotTracker's focus macros, and the state drivers
-  still have `exists` (John, 2026-11-12: "Leave it until we have a reason
+  still have `exists` (Dyre, 2026-11-12: "Leave it until we have a reason
   to change it ... don't churn code for no reason"). Do not remove it. Banish and Seduction get both lines; Fear's Shift
   form changes only its `/use`. Lengths: "Polymorph: Turtle" with marker 8
   is 193 with focus, 236 with the Era chain (no /clearfocus there; with it,
   267, over the 255 limit); tests/run.lua checks every control macro fits.
-  Other languages (2.11.1, a localization audit, 2026-11-20; John: "Yes,
+  Other languages (2.11.1, a localization audit, 2026-11-20; Dyre: "Yes,
   fix all three"): a body is bytes, and a Cyrillic or Chinese name takes 2
   or 3 a letter (Shackle Undead in Russian made 268). `FocusCastMacro`
   checks `#body` against `MACRO_MAX_BYTES` (255) and gives up, in order:
@@ -902,26 +902,26 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
   every ID from WTF 1.4.1 and MTF 1.2.3. Agony's ramp is `weights`
   (`TickWeight(family, tick)`), Fear's plate timer `plateTimer`, Seduction's
   pet check `pet`. Polymorph has `single` (one up at a time: a new cast
-  replaces the row). Fear is NOT single (John, 2026-11-27: "Fear never
+  replaces the row). Fear is NOT single (Dyre, 2026-11-27: "Fear never
   worked on one mob at a time. It's always multi-cast", although Wowhead's
   Forever data flags "The aura can only affect one target"); it has
   `durations` by rank (LCD: 10, 15, 20 s) for the countdown and the row's
   end.
-- Every class (the DDT class gate; lead, 2026-11-14, John: "go with your
+- Every class (the DDT class gate; lead, 2026-11-14, Dyre: "go with your
   recommendations"; the audit is the shared notes'
   ddt-class-spells-audit.md): DRUID, HUNTER, PRIEST, ROGUE, SHAMAN,
   WARRIOR, PALADIN, and Mage's Fireball, Pyroblast, and Frostfire Bolt. Each
   ID is copied from a local file (LibClassicDurations, Good-to-Go Camelot,
   TalentsForeverBook, WhatsTraining, Does It Die Advanced; the file's head
   names each), none guessed, and NONE IS CHECKED IN CLIENT yet (lead
-  decision 7): each class's `checks` lists what John checks, and DDT's
+  decision 7): each class's `checks` lists what Dyre checks, and DDT's
   TESTING.md lists them all. Durations are Era's; Forever's are assumed the
   same. The over-time ranks have no base damage (false; option a); a nil
   duration (Lacerate, Frostfire Bolt) counts only from the tooltip; a nil
   level is not in the sources. New family fields: `finisher`,
   `pointDuration`, `late`, `mask`, `ground` (DotPredict below). Left out:
   Wrack (a channel), Gouge and Scatter Shot (short), TBC-only spells.
-  Entangling Roots is both a DoT slot and a control bar spell. Warrior's Hamstring (John, 2026-11-17: "add Warrior Hamstring to CC
+  Entangling Roots is both a DoT slot and a control bar spell. Warrior's Hamstring (Dyre, 2026-11-17: "add Warrior Hamstring to CC
   abilities that can be on more than one mob, as well as Druid roots"):
   a control bar spell, not `single`, so one row per mob, like Entangling
   Roots; 1715, 7372, 7373, 15 s (LCD; G2G-F and WT have the same ranks).
@@ -962,14 +962,14 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
     start from the cast and take no click. `single` spells reuse their row.
   - `countdown` (MTF; DDT for every class after its 1.8.1): a row no unit
     shows has its name count the time down, a 1 s C_Timer only while one
-    shows. 2.18.2 (John, DDT 1.8.1 on Forever: a feared mob out of range
+    shows. 2.18.2 (Dyre, DDT 1.8.1 on Forever: a feared mob out of range
     "just shows the mobs name"): the time starts from the cast, by the
     spell's `durations` (`CastExpires`); before, it came only from an aura
     read, which runs only without focus, so on Forever it never showed.
     Without focus a read aura's time still wins. `CONTROL_CAST_COUNTDOWN`
     is the flag. A spell with no `durations` counts only from aura reads.
     A time counted from the cast shows "~N s" (`row.estimate`): damage
-    breaks Fear early (John: it "seems to break early a lot"), and on
+    breaks Fear early (Dyre: it "seems to break early a lot"), and on
     Forever AddOn code cannot see that in combat. A row with `durations`
     goes 1 s after its rank's time (`DURATION_SLACK`; else the longest + 5
     s). Where auras can be read (no focus), a row whose aura was read and
@@ -983,7 +983,7 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
     while your focus reads by GUID showed twice before. `clickThrough`
     (MTF): the slot stays while the bar does, with the mouse only for a click
     or while unlocked.
-  - `fixedClick = key` (2.9.3; John, 2026-11-15, MTF player report:
+  - `fixedClick = key` (2.9.3; Dyre, 2026-11-15, MTF player report:
     a Polymorph first cast in combat had no click; "we always use the
     focus target"): the slot's macro does not depend on the mob, so it is
     set once, out of combat, from when you know the spell, not per cast.
@@ -996,7 +996,7 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
     a live hostile focus and no sheep, a click on the bar sheeps your
     focus. Overrides `clickThrough` for the slot.
   - Every row click casts the learned spell, `ClickSpell(def)` = the def's
-    first ID's name, never the variant you cast (John, 2026-11-15: the
+    first ID's name, never the variant you cast (Dyre, 2026-11-15: the
     variants, Pig, Turtle, Cow, the watermelon, come from deciphered
     scrolls in limited supply, and a variant's recast has a strong chance
     of not working). The bar still tracks a variant's sheep.
@@ -1044,7 +1044,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   Every secure change (pinned recasts, state drivers, rebuilds) goes
   through `OutOfCombat`. Not the owner: the sections hide and nothing is
   tracked.
-- Smart curse (2.7.0; John, 2026-11-10, from a WTF player comment): the
+- Smart curse (2.7.0; Dyre, 2026-11-10, from a WTF player comment): the
   Curse slot's ClassData `smart` = {weakness, tongues, elements,
   recklessness} (first ranks; cast by name). A secure click cannot read the
   mob in combat (no macro condition tests mana or class; attributes lock),
@@ -1060,7 +1060,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   button for a CLICK keybind; `onSmartCurse(body)` gives the owner the
   "! Curse" macro body (nil without Weakness: no macro, no click). Methods
   `ApplySmartCurse()`, `SmartCurseBody()`. Not checked in client yet.
-- Outline width (2.8.0; John, 2026-11-11, from a WTF player asking to hide
+- Outline width (2.8.0; Dyre, 2026-11-11, from a WTF player asking to hide
   the border): `store.outlineWidth`, whole pixels 0-20 (`TRACKER_OUTLINE`,
   default 3, the old constant), sets the pinned rows' solid outline; 0 makes
   none. The stacked rows' step is the width + 4, so the default does not move
@@ -1068,7 +1068,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   needs `Rebuild` (out of combat). The rows' tooltip-style edge is not this.
 - Hide empty slots (unreleased; treadpool, a DDT player, 2026-11-17:
   "Would be cleaner if it only showed the DoTs that are actively ticking";
-  John: "Yes, build it"): `store.hideEmpty` true (`TRACKER_HIDE_EMPTY`, a
+  Dyre: "Yes, build it"): `store.hideEmpty` true (`TRACKER_HIDE_EMPTY`, a
   flag owners check before they offer it) draws no placeholders (the dim
   icon, the Bars line and label; `row.placeholders`), so a slot shows only
   while the aura slot shows itself (engine or Auras.lua, also in combat).
@@ -1082,7 +1082,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   A change needs `Rebuild`. Not checked in client.
 - Panel switches (unreleased; a player, 2026-11-19: "Is there a way to
   disable the target dot window or hide it? I like having the focus/ other
-  targets but I already have this info on the target window."; John: "a 3
+  targets but I already have this info on the target window."; Dyre: "a 3
   panels toggle show/off, default to show. A checkbox is fine for now."):
   `store.show[key]` for target, focus, and list (`TRACKER_PANELS`, a flag
   owners check before they offer it); only false hides that panel, also
@@ -1091,7 +1091,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   `Refresh` (the pinned sections change out of combat). Owners: DDT and WTF
   add three checkboxes, default on, in their own releases (24 h after the
   Toolkit, or gated on the flag).
-- Per-panel settings (unreleased; John, 2026-11-21: "The panel settings
+- Per-panel settings (unreleased; Dyre, 2026-11-21: "The panel settings
   need to be organized by the panel they control, and each needs it's own
   config (size, border width, etc.)"; "The show mob health checkbox, and text
   config ... are missing from the Target/Focus/Others boxes"):
@@ -1111,7 +1111,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   no longer has a tracker. Not checked in client.
 - Panel frame switch (unreleased; a DDT player, 2026-11-20, GitHub issue
   DDT#1: "I'd like to hide all of that and only show the debuff bars.";
-  John: "Build parts 1 and 2"): `store.frame` false draws every tracker row
+  Dyre: "Build parts 1 and 2"): `store.frame` false draws every tracker row
   (pinned and list) with a clear background and border (`ColorPanel` sets
   the backdrop alphas to 0); anything else draws them. The name, the bars,
   the health fill, and the pinned outline (`outlineWidth`) stay. A change
@@ -1129,7 +1129,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   errors only when compared with another table (Lua 5.1 calls `__eq` only
   for two tables), so these tests prove the IsSecret paths run, not that
   no string compare is left.
-- Grow direction (2.9.2; John, 2026-11-14: "for each frame (Target,
+- Grow direction (2.9.2; Dyre, 2026-11-14: "for each frame (Target,
   Focus, Other) we need to be able to set whether the DoTs should grow up
   or down from the origin"; "Keep the name above/below setting we already
   have where it is. The user can chose."): `store.grow[key]` for target,
@@ -1142,8 +1142,8 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   the pinned rows, and does not follow them. A change needs `Rebuild`. The
   sections keep the toolkit's CENTER saves, so a size change (a new DoT
   learned) still grows a panel both ways from its center.
-- The aura confirm (2.10.1; John, 2026-11-16, after the DoT probe below:
-  "Yes, build it"; DotTracker.lua, above LockMob). Bug 2 (John, DDT 1.0.1
+- The aura confirm (2.10.1; Dyre, 2026-11-16, after the DoT probe below:
+  "Yes, build it"; DotTracker.lua, above LockMob). Bug 2 (Dyre, DDT 1.0.1
   on Forever, 2026-11-14: a mouseover Serpent Sting at a mob he was not
   targeting did not show): UNIT_SPELLCAST_SENT gives only a name, and the
   lock stops at the first unit with it, your target first. At SENT the
@@ -1167,7 +1167,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   2026-11-14, now only this). A new confirm closes the open one by its
   fallback; PLAYER_REGEN_ENABLED cancels it (`bound=cancelled`); a plate
   that goes drops its candidate. `/ddt debug`'s lastCast line shows
-  `candidates=N bound=...`. Evidence (John's `/dtt debug_dots`, Forever,
+  `candidates=N bound=...`. Evidence (Dyre's `/dtt debug_dots`, Forever,
   open world, solo, 32 casts, 4 with a same-name mouseover): UNIT_AURA came
   0.3-0.9 s after success for the hit mob's plate and/or "target", for no
   other mob, also after the mouse moved on; `addedAuras` secret even out of
@@ -1183,7 +1183,7 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   `CreateDotPredictor(spec)`: `addon`, `priority` (its HealthBars source),
   `class` or `ranks`/`families`/`familyOrder`, `store` (enabled, plates,
   dies, fill, opacity, outline), `color()`, `legacyTicks`. Where the combat
-  log is restricted (Forever), the hidden-ticks path (2.6.0; John,
+  log is restricted (Forever), the hidden-ticks path (2.6.0; Dyre,
   2026-11-08; docs/FOREVER_PREDICT.md and the file's head): casts, tooltips,
   UNIT_COMBAT timing and school, the damage meter after combat, and
   `predictor.hidden` true; it never registers the combat log there (the
@@ -1221,12 +1221,12 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   copied once per owner (`DyresToolkitDB.ticksImported[addon]`), only for
   ranks not saved yet.
 
-### Threat, tank tools, and swing timer: moved to DCT (2.16.0; John, 2026-11-26)
+### Threat, tank tools, and swing timer: moved to DCT (2.16.0; Dyre, 2026-11-26)
 
 From 2.9.0 to 2.15.1 the toolkit held the threat labels and sounds, pull
 bars, tank button bar, pull countdown, pet taunt warning, and (2.15.0) the
 swing timer. After CurseForge comments that the toolkit made too much noise
-for players who wanted only a class AddOn, John moved them to a new AddOn,
+for players who wanted only a class AddOn, Dyre moved them to a new AddOn,
 Dyre's Threat and Combat Tools (DCT, folder `DyresCombatTools`, CurseForge
 1833655). Their design notes and tests moved with the code. The toolkit
 keeps:
@@ -1236,15 +1236,15 @@ keeps:
   Never sanitize them away here.
 - `Bindings.xml` with eight of the nine old `CLICK DyresToolkit*:LeftButton`
   names (one Skull row, mouseover else target; SkullMouseover's row is gone,
-  its button stays in DCT for old keys; John, 2026-11-26),
-  named in `Bindings.lua` (John, 2026-11-26: "B now, service later"), in
+  its button stays in DCT for old keys; Dyre, 2026-11-26),
+  named in `Bindings.lua` (Dyre, 2026-11-26: "B now, service later"), in
   the key binding category "Dyre's AddOns" (`category` in Bindings.xml;
-  John, 2026-11-26: ours "should not be" in the shared AddOns section).
+  Dyre, 2026-11-26: ours "should not be" in the shared AddOns section).
   The client draws a `header` only as a blank gap, never its text
   (classic_era Blizzard_SettingsDefinitions_Frame/Keybindings.lua 189-229:
   a category makes a section, a header a KeybindingSpacer). Every Dyre's
   AddOn with key bindings uses this category. Two AddOns cannot define one
-  binding name (John's client: "was attempted to be loaded more than once"),
+  binding name (Dyre's client: "was attempted to be loaded more than once"),
   so DCT ships no Bindings.xml. DCT makes the buttons with these names. A
   toolkit key-binding service may replace this later.
 - The 18 public functions DCT checks (contract 2), and no `DYRESTOOLKITTANK`
@@ -1257,7 +1257,7 @@ keeps:
 
 ### Rules
 
-- Tooltips (John, 2026-11-27: "every one of the tooltips seems to start
+- Tooltips (Dyre, 2026-11-27: "every one of the tooltips seems to start
   with a good one sentence description, but then has nonsensical follow-on
   text that is clearly not meant for users to see"): ONE plain sentence that
   says what the setting does or what the player sees. No how-to tips,
@@ -1268,7 +1268,7 @@ keeps:
   player's error, 2026-11-19: Blizzard's Status Text setting failed with
   "attempt to compare a secret number value (execution tainted by
   'DyresToolkit')"; the toolkit had replaced `SetupDropdownMenu` on the
-  pooled dropdown frames; John chose option A, 2026-11-19). Never replace a
+  pooled dropdown frames; Dyre chose option A, 2026-11-19). Never replace a
   method on a Blizzard row frame or on a settings initializer, never write a
   field on a Blizzard frame, and never leave a function of ours on one (no
   `getSelectionTextFunc`). Use `hooksecurefunc` only: Blizzard's code runs
@@ -1278,9 +1278,9 @@ keeps:
   Resetter hooks). Dyre's Sounds 1.7.2's Menu.lua follows the same rule.
   Not checked in client yet: change Interface > Status Text after opening
   Dyre's pages; no error.
-- Mob plates only (2.18.1; John's client, 2026-11-27, EllesmereUI off:
+- Mob plates only (2.18.1; Dyre's client, 2026-11-27, EllesmereUI off:
   secret-value errors "tainted by 'DyresDebuffTracker'" from Options >
-  Nameplates and the player's own nameplate cast bar; John: "fix them").
+  Nameplates and the player's own nameplate cast bar; Dyre: "fix them").
   Never parent, anchor, or draw on the player's own nameplate or the
   settings preview plate (`NamePlateConstants.PREVIEW_UNIT_TOKEN`).
   `IsMobPlate(unit)` (Units.lua): a `nameplate%d+` token whose plate is not
@@ -1293,11 +1293,11 @@ keeps:
   and a row that never applies to this character is not added.
   tests/run.lua fails on any AddShownPredicate in the runtime files.
 - Options search and "ADDON FORBIDDEN: IsUserOAuthed()" (Drasi on
-  CurseForge, 2026-11-27; John reported it on Blizzard's bug forum): a
+  CurseForge, 2026-11-27; Dyre reported it on Blizzard's bug forum): a
   Blizzard bug. The search (Blizzard_SettingsPanel.lua OnSearchTextChanged)
   reads the rows of every vertical-layout settings page; data an AddOn wrote
   is tainted, so the search then inits Blizzard's Discord row tainted, and
-  C_Discord.IsUserOAuthed is refused. John's taint log (taintLog 2) named
+  C_Discord.IsUserOAuthed is refused. Dyre's taint log (taintLog 2) named
   DyresToolkit with no line of ours running during the search, and with
   Dyre's AddOns off QuestieTrace triggered it too. Canvas pages (Ace) are not
   searched. Removing the shown predicates did not fix it; no small change
@@ -1307,7 +1307,7 @@ keeps:
   (author: "the standard way"); Forever has no AddOn compartment
   (Blizzard_Minimap.toc loads it for mainline only). LibDBIcon keeps its place
   in `DyresToolkitDB.minimap`.
-- Welcome messages (2.14.0; John, 2026-11-23: "Add an option to all of our
+- Welcome messages (2.14.0; Dyre, 2026-11-23: "Add an option to all of our
   addons to toggle off our welcome messages unless there is an
   error/problem", then "A: one Toolkit switch"): `DyresToolkitDB.welcome`
   (account-wide, default true, not in profiles), the row "Welcome messages
@@ -1341,10 +1341,10 @@ keeps:
 
 ## Client and API verification
 
-- Target: Forever beta 1.60.1, build 70888 (John's client on 2026-11-11, the
-  threat probe; John, 2026-11-13: "verified correct on 11/11"; the release
+- Target: Forever beta 1.60.1, build 70888 (Dyre's client on 2026-11-11, the
+  threat probe; Dyre, 2026-11-13: "verified correct on 11/11"; the release
   scripts say 70888 since then), Lua 5.1. Interface 16001 is not changed:
-  70888 has 16001 (John, in client, 2026-11-13:
+  70888 has 16001 (Dyre, in client, 2026-11-13:
   `/dump (select(4, GetBuildInfo()))` gave 16001). Pin
   source review to Gethe/wow-ui-source commit
   `943764493e6b16d63ded3ab304150d1f05e58b57`.
