@@ -26,6 +26,21 @@ tested.
 
 The part every Dyre's AddOn shares. One layout mode, grid, and snapping for every frame. Bars that turn into columns. One settings home and a profile for each character. For WoW: Forever and Classic Era.
 
+## Screenshots
+
+Upload the PNG files in the project's Images (Media) tab, each with its title
+and caption. CurseForge's support pages state no format for these images
+(only the logo must be a PNG), so use the PNGs.
+
+| File | Title | Caption |
+| --- | --- | --- |
+| artwork/screenshots/layout-mode.jpg | One layout mode | Unlock once and every Dyre's AddOn frame shows its outline on a grid. Drag them where you want, and they snap to the grid and to each other. |
+| artwork/screenshots/stones-bar-row.png | A bar as a row | While your frames are unlocked, every Dyre's button bar has an arrow at its corner. Here is the Warlock's Stones bar as a row. |
+| artwork/screenshots/stones-bar-column.png | ...or a column | Click the arrow and the bar turns into a column. Click it again for a row. |
+| artwork/screenshots/minimap-menu.png | Minimap menu | Right-click the Dyre's Toolkit minimap button to lock your frames, turn the grid and snapping on or off, and open any Dyre's AddOn's settings. |
+| artwork/screenshots/settings-home.png | Settings home | One page for the whole family: unlock your frames, set up the grid, show the minimap button, and copy, export, or import your profile. |
+| artwork/screenshots/minimap-tooltip.png | Minimap button | Left-click the minimap button to unlock your frames, or right-click it for the menu. |
+
 ## Description
 
 Paste this with the description editor in Markdown mode. Pasted into the rich
