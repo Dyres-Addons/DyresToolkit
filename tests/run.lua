@@ -155,6 +155,24 @@ local function fixture(options)
     env.MenuUtil = {CreateContextMenu = function(owner, generator) state.menuOwner = owner; state.menu = generator end}
     -- Most tests drop frames without the grid; a fresh install snaps (tested apart).
     env.DyresToolkitDB = options.saved or (not options.fresh and {snapToGrid = false}) or nil
+    if options.voices then
+        env.C_VoiceChat = {GetTtsVoices = function() return options.voices end}
+        -- The dropdown parts the voice row needs (other tests keep the plain mock).
+        if env.Settings then
+            env.Settings.VarType.String = "string"
+            env.Settings.CreateControlTextContainer = function()
+                local container = {data = {}}
+                function container:Add(value, label) self.data[#self.data + 1] = {value = value, label = label} end
+                function container:GetData() return self.data end
+                return container
+            end
+            env.Settings.CreateDropdown = function(object, setting, options, tooltip)
+                setting.options, setting.tooltip = options, tooltip
+                object.initializers[#object.initializers + 1] = setting
+                return setting
+            end
+        end
+    end
     -- A suite's own client (tests/profiles.lua): more globals, a richer settings mock.
     if options.setup then options.setup(env, state) end
     local ns = {}
@@ -238,6 +256,44 @@ test("welcome messages: on by default, one switch for every AddOn, a saved choic
     equal(fixture({saved = {welcome = false}}).toolkit.ShowWelcome(), false, "off when the player turned it off")
     equal(fixture({saved = {welcome = "no"}}).toolkit.ShowWelcome(), true, "not a boolean: the default, on")
     equal(fixture({noLogin = true}).toolkit.ShowWelcome(), true, "asked before login: on")
+end)
+
+test("speech voice: the game's by default, one choice for every AddOn, a gone voice reads as the game's", function()
+    local state = fixture({fresh = true})
+    equal(state.toolkit.SPEECH_VOICE_VERSION, 1)
+    equal(state.settings.DYRE_SPEECH_VOICE, nil, "no voices: no row")
+    equal(state.toolkit.SpeechVoice(), nil)
+    state = fixture({fresh = true, voices = {{voiceID = 0, name = "David"}, {voiceID = 2, name = "Zira"}}})
+    local row = state.settings.DYRE_SPEECH_VOICE
+    equal(row.name, "Text to Speech voice")
+    equal(row.get(), "", "the game's voice by default")
+    local labels = {}
+    for _, entry in ipairs(row.options()) do labels[#labels + 1] = entry.value .. "=" .. entry.label end
+    equal(table.concat(labels, ","), "=The game's voice,0=David,2=Zira")
+    equal(row.tooltip, "The voice Dyre's AddOns use when they speak.")
+    equal(state.toolkit.SpeechVoice(), nil)
+    row.set("2")
+    equal(state.toolkit.SpeechVoice(), 2, "Zira")
+    equal(state.env.DyresToolkitDB.speechVoice, 2, "saved account-wide")
+    equal(row.get(), "2")
+    row.set("0")
+    equal(state.toolkit.SpeechVoice(), 0, "voice ID 0 is a voice, not the game's")
+    row.set("")
+    equal(state.toolkit.SpeechVoice(), nil, "back to the game's voice")
+    equal(state.env.DyresToolkitDB.speechVoice, nil)
+    local gone = fixture({saved = {speechVoice = 9}, voices = {{voiceID = 2, name = "Zira"}}})
+    equal(gone.toolkit.SpeechVoice(), nil, "a voice the client no longer lists: the game's")
+    equal(fixture({saved = {speechVoice = "Zira"}}).env.DyresToolkitDB.speechVoice, nil, "repaired")
+    equal(fixture({saved = {speechVoice = 1.5}}).env.DyresToolkitDB.speechVoice, nil)
+    -- No voices listed yet at login: the row is there, and lists them when they come.
+    local later = {}
+    local late = fixture({fresh = true, voices = later})
+    row = late.settings.DYRE_SPEECH_VOICE
+    equal(row ~= nil, true, "row added before the client lists voices")
+    later[1] = {voiceID = 2, name = "Zira"}
+    labels = {}
+    for _, entry in ipairs(row.options()) do labels[#labels + 1] = entry.value .. "=" .. entry.label end
+    equal(table.concat(labels, ","), "=The game's voice,2=Zira", "read as the menu opens")
 end)
 
 test("AddOns register by folder and title, sorted by title", function()
@@ -3050,6 +3106,36 @@ test("class data: every class table is whole, and Agony's weights match WTF's ra
     equal(warlock.control[1].plateTimer, true, "Fear's plate timer is data")
 end)
 
+-- Dyre, 2026-12-01: a DoT that comes with a nuke, a stun, or crowd control
+-- is a rider; an owner leaves it out of the tracker unless asked.
+test("class data: riders are the DoTs you do not keep up", function()
+    local toolkit = fixture().toolkit
+    local riders = {}
+    for _, class in ipairs(CLASSES) do
+        for _, slot in ipairs(toolkit.ClassSpells(class).dots) do
+            assert(slot.rider == nil or slot.rider == true, class .. " " .. slot.key)
+            if slot.rider then
+                riders[#riders + 1] = class .. ":" .. slot.key
+            end
+        end
+    end
+    table.sort(riders)
+    equal(table.concat(riders, ","), "DRUID:pounce,DRUID:roots,MAGE:fireball,MAGE:frostfire,MAGE:pyroblast,"
+        .. "PRIEST:holyfire")
+    -- Every Mage DoT is a rider; every other class keeps at least one DoT.
+    for _, class in ipairs(CLASSES) do
+        local kept = 0
+        for _, slot in ipairs(toolkit.ClassSpells(class).dots) do
+            kept = kept + (slot.rider and 0 or 1)
+        end
+        if class == "MAGE" then
+            equal(kept, 0, class)
+        elseif #toolkit.ClassSpells(class).dots > 0 then
+            assert(kept > 0, class)
+        end
+    end
+end)
+
 -- One row per new spell: the class, where it is ("dot" slot or "control"),
 -- its key, every ID in order, and the cited numbers (the DDT class gate; DDT's
 -- class audit: LCD, G2G-F, TFB, WT, DIDA).
@@ -4695,7 +4781,42 @@ end)
 
 -- 2.9.2 (Dyre, 2026-11-14): "the first dot where I positioned it, the second
 -- to render above it".
-local function castLines(row)
+local castLines
+
+-- 2.22.0 (Dyre, 2026-12-02: Side-effect DoTs must apply at once).
+test("set slots: a live tracker takes new slots out of combat; none turns its claim off", function()
+    local state = fixture()
+    dotWorld(state)
+    local tracker = dotTracker(state)
+    local toolkit = state.toolkit
+    equal(toolkit.TRACKER_SET_SLOTS, 1, "owners can check the flag")
+    local all = toolkit.ClassSpells("WARLOCK").dots
+    local target = tracker.pinned.target
+    equal(castLines(target), "Curse of Agony|Corruption|Immolate")
+    local corruption
+    for _, slot in ipairs(all) do
+        if slot.key == "corruption" then corruption = slot end
+    end
+    assert(corruption, "the Warlock data has a corruption slot")
+    equal(tracker:SetSlots("junk"), false, "only a list")
+    state.combat = true
+    equal(tracker:SetSlots({corruption}), true)
+    equal(castLines(tracker.pinned.target), "Curse of Agony|Corruption|Immolate", "waits out combat")
+    state.combat = false
+    emit(state, "PLAYER_REGEN_ENABLED")
+    equal(castLines(tracker.pinned.target), "Corruption", "the new slots after combat")
+    equal(toolkit.IsOwner("dots:WARLOCK", "WarlockToolsForever"), true)
+    tracker:SetSlots({})
+    equal(toolkit.IsOwner("dots:WARLOCK", "WarlockToolsForever"), false, "no slots: no claim, nothing drawn")
+    tracker:Refresh()
+    equal(toolkit.IsOwner("dots:WARLOCK", "WarlockToolsForever"), false, "Refresh keeps it off")
+    tracker:SetSlots(all)
+    equal(toolkit.IsOwner("dots:WARLOCK", "WarlockToolsForever"), true, "slots again: the claim is back")
+    equal(castLines(tracker.pinned.target), "Curse of Agony|Corruption|Immolate")
+    equal(tracker:CandidateFilters("corruption") ~= nil, true, "the spell sets follow")
+end)
+
+function castLines(row)
     local lines = {}
     for _, button in pairs(row.casts) do
         equal(button.point[1], "TOPLEFT")

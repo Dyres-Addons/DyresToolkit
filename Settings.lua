@@ -432,4 +432,29 @@ function ns.InitializeSettings()
         "Shows the Dyre's AddOns button on the minimap.")
     Flag("DYRE_WELCOME", "Welcome messages at login", function() return ns.db.welcome end, ns.SetWelcome,
         "Each Dyre's AddOn says its name and version in chat at login.")
+    -- The Text to Speech voice (Core.lua SpeechVoice). Only where the client
+    -- has the voice list and a dropdown; "" is the game's own voice. The list
+    -- is read as the menu opens, not here: Blizzard's own voice menu first
+    -- reads it after PLAYER_ENTERING_WORLD (TextToSpeechFrame.lua
+    -- CheckLoad), so it may still be empty at PLAYER_LOGIN.
+    if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function"
+            and Settings.VarType.String and type(C_VoiceChat) == "table"
+            and type(C_VoiceChat.GetTtsVoices) == "function" then
+        local voice = Settings.RegisterProxySetting(home, "DYRE_SPEECH_VOICE", Settings.VarType.String,
+            "Text to Speech voice", "",
+            function()
+                local id = DyresToolkit.SpeechVoice()
+                return id and tostring(id) or ""
+            end,
+            function(value) ns.SetSpeechVoice(value ~= "" and value or nil) end)
+        local function Voices()
+            local container = Settings.CreateControlTextContainer()
+            container:Add("", "The game's voice")
+            for _, entry in ipairs(DyresToolkit.SpeechVoices()) do
+                container:Add(tostring(entry.voiceID), entry.name)
+            end
+            return container:GetData()
+        end
+        Settings.CreateDropdown(home, voice, Voices, "The voice Dyre's AddOns use when they speak.")
+    end
 end

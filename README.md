@@ -56,6 +56,9 @@ minimap) are yours on every character and are not in a profile.
   name-and-version line each Dyre's AddOn says in chat at login. Errors and
   problems always show. An AddOn follows this switch from its own update
   that supports it.
+- **Text to Speech voice** ("The game's voice" by default): the voice every
+  Dyre's AddOn speaks with, from the voices your game has. Your chat keeps
+  the game's own voice. Needs Dyre's Sounds 1.8.0 or later.
 - **Bars that flip.** A Dyre's button bar can be a row or a column: its
   **Layout** setting, or the small rotate button on its outline while frames
   are unlocked.

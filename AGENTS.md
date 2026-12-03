@@ -921,7 +921,15 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
   level is not in the sources. New family fields: `finisher`,
   `pointDuration`, `late`, `mask`, `ground` (DotPredict below). Left out:
   Wrack (a channel), Gouge and Scatter Shot (short), TBC-only spells.
-  Entangling Roots is both a DoT slot and a control bar spell. Warrior's Hamstring (Dyre, 2026-11-17: "add Warrior Hamstring to CC
+  Entangling Roots is both a DoT slot and a control bar spell.
+  Riders (unreleased; Dyre, 2026-12-01: Mages read the tracker as "cast
+  this on my target"; "there's a difference between a DoT as extra damage
+  to a nuke vs. when you have to maintain a DoT"; "Off by default,
+  opt-in"): a dots slot with `rider = true` comes with a nuke, a stun, or
+  crowd control: Mage Fireball, Pyroblast, Frostfire Bolt; Priest Holy
+  Fire; Druid Entangling Roots and Pounce. The engines ignore the field;
+  an owner (DDT) leaves riders out of the tracker's `spec.slots` unless the
+  player asks, and DotPredict still counts them. Warrior's Hamstring (Dyre, 2026-11-17: "add Warrior Hamstring to CC
   abilities that can be on more than one mob, as well as Druid roots"):
   a control bar spell, not `single`, so one row per mob, like Entangling
   Roots; 1715, 7372, 7373, 15 s (LCD; G2G-F and WT have the same ranks).
@@ -1066,6 +1074,17 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   none. The stacked rows' step is the width + 4, so the default does not move
   anything and 0 closes them up. Read at each pinned row's build: a change
   needs `Rebuild` (out of combat). The rows' tooltip-style edge is not this.
+- Set slots (2.22.0; Dyre, 2026-12-02, on DDT's Side-effect DoTs: "I
+  expected toggling this button to re-enable the disabled trackers. It
+  didn't."): `tracker:SetSlots(slots)` (`TRACKER_SET_SLOTS` 1, the flag
+  owners check) gives a live tracker new slots: the slot index, the smart
+  curse slot, the spell sets, and the rows are rebuilt on the same named
+  frames, keeping the tracked mobs and `store.order`; out of combat (in
+  combat at PLAYER_REGEN_ENABLED, the last call wins); then `onSpellsChanged`
+  (the owner's plate dots). With no slots the `dots:<CLASS>` claim is off
+  (`Refresh` sets it from `store.enabled ~= false and #SLOTS > 0`), so
+  nothing draws, also while unlocked. `CreateDotTracker` still refuses an
+  empty list: an owner makes the tracker once it has slots.
 - Hide empty slots (unreleased; treadpool, a DDT player, 2026-11-17:
   "Would be cleaner if it only showed the DoTs that are actively ticking";
   Dyre: "Yes, build it"): `store.hideEmpty` true (`TRACKER_HIDE_EMPTY`, a
@@ -1316,6 +1335,22 @@ keeps:
   no function means print) before its title-and-version line and any
   "ready" line; errors and problems always print. The toolkit itself prints
   no welcome line.
+- Text to Speech voice (2.22.0; FlagsForEveryoneBeFairNow on CurseForge:
+  "is there a way to select different voices, like the ingame voice assist
+  provides, I prefer Zira over the default"; Dyre, 2026-12-01: "Add our
+  own"): `DyresToolkitDB.speechVoice` (account-wide, a whole voice ID >= 0,
+  else nil = the game's own Text to Speech voice; not in profiles), the
+  dropdown "Text to Speech voice" (`DYRE_SPEECH_VOICE`, String: "" or the
+  ID) after the welcome switch, added only where the client has
+  `C_VoiceChat.GetTtsVoices` and a dropdown. The voices are read as the
+  menu opens, never at PLAYER_LOGIN: Blizzard's own voice menu reads them
+  only after PLAYER_ENTERING_WORLD (TextToSpeechFrame.lua CheckLoad), so
+  the list may be empty at login. `SpeechVoices()` (the
+  client's list), `SpeechVoice()` (the saved ID while the client still lists
+  it, else nil), `SPEECH_VOICE_VERSION` 1. Dyre's Sounds 1.8.0 asks
+  `SpeechVoice()` at each spoken line (a feature test) before the game's
+  voice. The toolkit itself still speaks and plays nothing; no preview.
+  The game's voice stays for chat. Not checked in client yet.
 - The menu uses MenuUtil.CreateContextMenu (Blizzard_Menu loads for every
   game type).
 

@@ -4,6 +4,13 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.22.0
+### Features
+- New "Text to Speech voice" setting on the Dyre's AddOns page. Pick any voice your game has, like Zira, and every Dyre's AddOn that speaks uses it, while your chat keeps the game's own voice. "The game's voice" is the default. Needs Dyre's Sounds 1.8.0 or later. Thanks to FlagsForEveryoneBeFairNow on CurseForge for asking.
+
+### Other changes
+- Dyre's AddOns now know which DoTs come with another spell, like Fireball's burn or Holy Fire's, and which ones you keep up yourself. Dyre's Debuff Tracker uses this to leave the side-effect ones out of its DoT tracker unless you turn them on, and the change shows at once, with no reload.
+
 ## 2.21.0
 
 ### Other changes

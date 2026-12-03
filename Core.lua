@@ -61,6 +61,12 @@ function ns.SanitizeDB(db)
     if type(db.welcome) ~= "boolean" then
         db.welcome = true
     end
+    -- The Text to Speech voice for Dyre's AddOns (2.22.0): a voice ID, else
+    -- nil for the game's own Text to Speech voice.
+    if type(db.speechVoice) ~= "number" or db.speechVoice ~= db.speechVoice or db.speechVoice < 0
+            or db.speechVoice ~= math.floor(db.speechVoice) then
+        db.speechVoice = nil
+    end
     local size = tonumber(db.gridSize)
     if not size or size ~= size then
         size = ns.DEFAULT_GRID
@@ -176,6 +182,48 @@ end
 
 function ns.SetWelcome(shown)
     ns.db.welcome = shown == true
+end
+
+-- The Text to Speech voice (2.22.0; a CurseForge player: "is there a way to
+-- select different voices, like the ingame voice assist provides, I prefer
+-- Zira over the default"; Dyre, 2026-12-01: "Add our own"). One account-wide
+-- choice for every Dyre's AddOn, so the game's own voice (used for chat) can
+-- stay as it is. Dyre's Sounds asks SpeechVoice() before it speaks; nil means
+-- the game's voice. A saved voice the client no longer lists counts as nil.
+-- The toolkit itself still plays nothing.
+DyresToolkit.SPEECH_VOICE_VERSION = 1
+
+-- The client's voices as {voiceID, name} in its order, or an empty list.
+function DyresToolkit.SpeechVoices()
+    local list = {}
+    if type(C_VoiceChat) ~= "table" or type(C_VoiceChat.GetTtsVoices) ~= "function" then
+        return list
+    end
+    local voices = C_VoiceChat.GetTtsVoices()
+    for _, voice in ipairs(type(voices) == "table" and voices or {}) do
+        if type(voice) == "table" and type(voice.voiceID) == "number" and type(voice.name) == "string"
+                and voice.name ~= "" then
+            list[#list + 1] = {voiceID = voice.voiceID, name = voice.name}
+        end
+    end
+    return list
+end
+
+function DyresToolkit.SpeechVoice()
+    local id = ns.db.speechVoice
+    if type(id) ~= "number" then
+        return nil
+    end
+    for _, voice in ipairs(DyresToolkit.SpeechVoices()) do
+        if voice.voiceID == id then
+            return id
+        end
+    end
+    return nil
+end
+
+function ns.SetSpeechVoice(id)
+    ns.db.speechVoice = ns.SanitizeDB({speechVoice = tonumber(id)}).speechVoice
 end
 
 function ns.SetGridSize(size)

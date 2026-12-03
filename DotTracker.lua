@@ -82,6 +82,8 @@ DyresToolkit.TRACKER_PANELS = {"target", "focus", "list"}
 -- needs ApplyPanelColors (at once, also in combat). Owners check this flag
 -- before they offer the setting.
 DyresToolkit.TRACKER_FRAME = true
+-- tracker:SetSlots(slots) (2.22.0): new slots for a live tracker.
+DyresToolkit.TRACKER_SET_SLOTS = 1
 -- Per-panel settings (unreleased; Dyre, 2026-11-21: "The panel settings need
 -- to be organized by the panel they control, and each needs it's own config
 -- (size, border width, etc.)"; "The show mob health checkbox, and text
@@ -1955,9 +1957,40 @@ function DyresToolkit.CreateDotTracker(spec)
 
     -- The lock, the switch, or the owner changed: visibility and layout.
     function tracker:Refresh()
-        DyresToolkit.SetOwnerEnabled(kind, spec.addon, store.enabled ~= false)
+        DyresToolkit.SetOwnerEnabled(kind, spec.addon, store.enabled ~= false and #SLOTS > 0)
         ApplyPinnedVisibility()
         Layout()
+    end
+
+    -- TRACKER_SET_SLOTS (2.22.0; Dyre, 2026-12-02: Side-effect DoTs must
+    -- apply at once): new slots for this tracker, the same named frames.
+    -- Out of combat (in combat, when it ends; the last call wins): the slot
+    -- index, the smart curse slot, the spell sets, and the rows are rebuilt,
+    -- keeping the tracked mobs and store.order. No slots: the claim is off,
+    -- so nothing draws, also while unlocked.
+    local slotsKey = {}
+    function tracker:SetSlots(slots)
+        if type(slots) ~= "table" then
+            return false
+        end
+        DyresToolkit.OutOfCombat(slotsKey, function()
+            SLOTS = slots
+            SLOT_INDEX = {}
+            SMART_SLOT = nil
+            for index, slot in ipairs(SLOTS) do
+                SLOT_INDEX[slot.key] = index
+                if type(slot.smart) == "table" then
+                    SMART_SLOT = slot
+                end
+            end
+            BuildSpellSets()
+            tracker:Refresh()
+            BuildRows()
+            if spec.onSpellsChanged then
+                spec.onSpellsChanged()
+            end
+        end)
+        return true
     end
 
     -- A theme, size, health, order, slot color, or panel opacity change: the

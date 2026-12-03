@@ -34,7 +34,11 @@ local DyresToolkit = ns.toolkit
 --   key, label, color ("aarrggbb"), dot (false: shown, not a DoT), ids,
 --   names (matched by name only), cast (the spell a pinned slot recasts),
 --   lastUsed (recast the last one cast of the slot), dispelType and
---   excludeSlot (match your debuffs of that type, without that slot's).
+--   excludeSlot (match your debuffs of that type, without that slot's),
+--   rider (true: the DoT comes with a nuke, a stun, or crowd control, so you
+--   do not keep it up; Dyre, 2026-12-01: Mages read the tracker as "cast
+--   this on my target". An owner leaves riders out of its tracker unless
+--   the player asks for them; prediction still counts them).
 -- ranks: [spellID] = {family, damage over time, duration, level learned},
 --   base damage without spell power, for the first guess before ticks are
 --   learned; false: no base (no first guess). A nil duration: only the
@@ -224,10 +228,11 @@ DyresToolkit.ClassData = {
     MAGE = {
         -- The over-time part of each; all three start as they land (DIDA).
         dots = {
-            {key = "fireball", label = "Fireball", color = "ffff6633", dot = true, cast = 133, ids = IDs(FIREBALL)},
-            {key = "pyroblast", label = "Pyroblast", color = "ffffb31a", dot = true, cast = 11366,
+            {key = "fireball", label = "Fireball", color = "ffff6633", dot = true, rider = true, cast = 133,
+                ids = IDs(FIREBALL)},
+            {key = "pyroblast", label = "Pyroblast", color = "ffffb31a", dot = true, rider = true, cast = 11366,
                 ids = IDs(PYROBLAST)},
-            {key = "frostfire", label = "Frostfire Bolt", color = "ffbf99ff", dot = true, cast = 401502,
+            {key = "frostfire", label = "Frostfire Bolt", color = "ffbf99ff", dot = true, rider = true, cast = 401502,
                 ids = IDs(FROSTFIRE_BOLT)},
         },
         ranks = NoBase({fireball = FIREBALL, pyroblast = PYROBLAST, frostfire = FROSTFIRE_BOLT}),
@@ -259,10 +264,12 @@ DyresToolkit.ClassData = {
             {key = "insect", label = "Insect Swarm", color = "ff99cc33", dot = true, cast = 5570,
                 ids = IDs(INSECT_SWARM)},
             -- Also on the crowd-control bar (lead decision 3: both).
-            {key = "roots", label = "Entangling Roots", color = "ff33aa55", dot = true, cast = 339, ids = IDs(ROOTS)},
+            {key = "roots", label = "Entangling Roots", color = "ff33aa55", dot = true, rider = true, cast = 339,
+                ids = IDs(ROOTS)},
             {key = "rake", label = "Rake", color = "ffe6a633", dot = true, cast = 1822, ids = IDs(RAKE)},
             {key = "rip", label = "Rip", color = "ffd93333", dot = true, cast = 1079, ids = IDs(RIP)},
-            {key = "pounce", label = "Pounce", color = "ffff8c66", dot = true, cast = 9005, ids = IDs(POUNCE)},
+            {key = "pounce", label = "Pounce", color = "ffff8c66", dot = true, rider = true, cast = 9005,
+                ids = IDs(POUNCE)},
             {key = "lacerate", label = "Lacerate", color = "ffcc6633", dot = true, cast = 414644,
                 ids = IDs(LACERATE)},
         },
@@ -333,7 +340,7 @@ DyresToolkit.ClassData = {
                 ids = IDs(SHADOW_WORD_PAIN)},
             {key = "plague", label = "Devouring Plague", color = "ff80994d", dot = true, cast = 2944,
                 ids = IDs(DEVOURING_PLAGUE)},
-            {key = "holyfire", label = "Holy Fire", color = "ffffe680", dot = true, cast = 14914,
+            {key = "holyfire", label = "Holy Fire", color = "ffffe680", dot = true, rider = true, cast = 14914,
                 ids = IDs(HOLY_FIRE)},
         },
         ranks = NoBase({pain = SHADOW_WORD_PAIN, plague = DEVOURING_PLAGUE, holyfire = HOLY_FIRE}),
