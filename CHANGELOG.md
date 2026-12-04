@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.23.0
+### Other changes
+- The smart curse now casts Curse of the Elements with a plain click, on the "! Curse" macro, its key, and the DoT tracker's Curse slot. Hold Ctrl for Curse of Weakness and Shift for Curse of Tongues. If you don't know Elements yet, a plain click casts Weakness. Recklessness is gone from it, since you only want it now and then. The letter on the Curse slot still shows the best curse for that mob, so a T means Shift-click. Thanks to apancy on CurseForge for asking.
+
 ## 2.22.1
 ### Fixes
 - The DoT tracker panels no longer block your mouse. Before, every click over a panel was lost, even over its empty parts, so you couldn't click a mob, steer, or turn with a side mouse button there. Now clicks go through to the game. On the recast slots, the left button still recasts your DoT, and every other button goes through. Thanks to codger916 on CurseForge for reporting it.

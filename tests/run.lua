@@ -5217,22 +5217,32 @@ local function curseButton(tracker, key)
     end
 end
 
-test("the smart curse macro: modifiers first, then the pick; only known curses", function()
+test("the smart curse macro: Elements, Ctrl Weakness, Shift Tongues; only known curses", function()
+    -- apancy on CurseForge (2026-12-04) expected Elements; Dyre: "nomod:
+    -- elements, ctrl: weakness, shift: tounges", no Recklessness, "Fixed
+    -- everywhere".
     local state = fixture()
     curseWorld(state, {target = mob("Creature-1", "Shaman", {power = 0, mana = 500})})
     local toolkit = state.toolkit
+    equal(toolkit.SMART_CURSE_FIXED, 1)
     local all = {weakness = "Curse of Weakness", tongues = "Curse of Tongues", elements = "Curse of the Elements",
         recklessness = "Curse of Recklessness"}
-    equal(toolkit.SmartCurseMacro(all, nil), "/use [mod:alt] Curse of Recklessness; [mod:shift] Curse of Weakness; "
-        .. "[mod:ctrl] Curse of Tongues; Curse of the Elements")
-    equal(toolkit.SmartCurseMacro(all, "Curse of Tongues", "focus"),
-        "/use [@focus,exists,harm,nodead,mod:alt] Curse of Recklessness; [@focus,exists,harm,nodead,mod:shift] "
-        .. "Curse of Weakness; [@focus,exists,harm,nodead,mod:ctrl] Curse of Tongues; "
-        .. "[@focus,exists,harm,nodead] Curse of Tongues")
-    equal(toolkit.SmartCurseMacro({weakness = "Curse of Weakness"}),
-        "/use [mod:shift] Curse of Weakness; [mod:ctrl] Curse of Weakness; Curse of Weakness",
-        "Weakness alone: every click is Weakness")
+    equal(toolkit.SmartCurseDefault(all), "Curse of the Elements")
+    equal(toolkit.SmartCurseMacro(all, nil),
+        "/use [mod:shift] Curse of Tongues; [mod:ctrl] Curse of Weakness; Curse of the Elements",
+        "all three: no Recklessness")
+    equal(toolkit.SmartCurseMacro(all, "Curse of the Elements", "focus"),
+        "/use [@focus,exists,harm,nodead,mod:shift] Curse of Tongues; [@focus,exists,harm,nodead,mod:ctrl] "
+        .. "Curse of Weakness; [@focus,exists,harm,nodead] Curse of the Elements")
+    local two = {weakness = "Curse of Weakness", elements = "Curse of the Elements"}
+    equal(toolkit.SmartCurseMacro(two), "/use [mod:ctrl] Curse of Weakness; Curse of the Elements",
+        "Weakness and Elements")
+    equal(toolkit.SmartCurseMacro({weakness = "Curse of Weakness"}), "/use Curse of Weakness", "Weakness alone")
+    equal(toolkit.SmartCurseMacro({weakness = "Curse of Weakness", tongues = "Curse of Tongues"}),
+        "/use [mod:shift] Curse of Tongues; Curse of Weakness", "no Elements yet: Weakness, Shift Tongues")
     equal(toolkit.SmartCurseMacro({tongues = "Curse of Tongues"}), nil, "nothing without Weakness")
+    equal(toolkit.SmartCurseDefault({tongues = "Curse of Tongues"}), nil)
+    -- The marker's pick still reads the mob.
     equal(toolkit.SmartCursePick(all, "target"), "Curse of Tongues", "a mob with mana")
     state.units.target.power = 1
     equal(toolkit.SmartCursePick(all, "target"), "Curse of the Elements", "a mob with rage")
@@ -5244,7 +5254,7 @@ test("the smart curse macro: modifiers first, then the pick; only known curses",
     equal(toolkit.SmartCursePick({weakness = "Curse of Weakness"}, "target"), "Curse of Weakness")
 end)
 
-test("smart mode: the pinned Curse slot picks by mob out of combat, and the marker follows in combat", function()
+test("smart mode: the pinned Curse slot casts the fixed map; the marker reads the mob, also in combat", function()
     local state = fixture()
     curseWorld(state, {target = mob("Creature-1", "Shaman", {power = 0, mana = 500})})
     local bodies = {}
@@ -5253,30 +5263,30 @@ test("smart mode: the pinned Curse slot picks by mob out of combat, and the mark
         onSmartCurse = function(body) bodies[#bodies + 1] = body end})
     local button = curseButton(tracker, "target")
     assert(button, "a marker on the Curse slot")
-    contains(button.attributes.macrotext1, "[@target,harm,nodead] Curse of Tongues", "a caster gets Tongues")
-    contains(button.attributes.macrotext1, "[@target,harm,nodead,mod:alt] Curse of Recklessness")
-    equal(button.mark.text, "T")
+    contains(button.attributes.macrotext1, "[@target,harm,nodead] Curse of the Elements", "Elements, also on a caster")
+    contains(button.attributes.macrotext1, "[@target,harm,nodead,mod:shift] Curse of Tongues")
+    contains(button.attributes.macrotext1, "[@target,harm,nodead,mod:ctrl] Curse of Weakness")
+    equal(button.attributes.macrotext1:find("Recklessness", 1, true), nil, "no Recklessness")
+    equal(button.mark.text, "T", "the marker says Tongues for a caster")
     local key = state.named.WarlockToolsForeverSmartCurse
     equal(key.shown, false, "the keybind's button never shows")
-    equal(key.attributes.macrotext1, "#showtooltip\n/use [mod:alt] Curse of Recklessness; [mod:shift] Curse of "
-        .. "Weakness; [mod:ctrl] Curse of Tongues; Curse of Tongues")
+    equal(key.attributes.macrotext1, "#showtooltip\n/use [mod:shift] Curse of Tongues; [mod:ctrl] Curse of "
+        .. "Weakness; Curse of the Elements")
     equal(bodies[#bodies], key.attributes.macrotext1, "the owner gets the macro body")
     equal(tracker:SmartCurseBody(), key.attributes.macrotext1)
-    -- In combat, a melee mob: the marker changes, the secure click waits.
+    -- A new mob, in combat or not: the marker follows, the clicks and the macro stay.
+    local count, text = #bodies, button.attributes.macrotext1
     state.combat = true
     state.units.target = mob("Creature-2", "Grunt", {power = 1})
     emit(state, "PLAYER_TARGET_CHANGED")
     equal(button.mark.text, "E", "the marker reads the mob in combat")
-    contains(button.attributes.macrotext1, "[@target,harm,nodead] Curse of Tongues", "no secure change in combat")
-    local count = #bodies
     state.combat = false
     emit(state, "PLAYER_REGEN_ENABLED")
-    contains(button.attributes.macrotext1, "[@target,harm,nodead] Curse of the Elements", "set when combat ends")
-    equal(#bodies, count + 1, "one new macro body")
-    -- The same pick again rewrites nothing.
-    state.units.target = mob("Creature-3", "Grunt", {power = 1})
+    equal(button.attributes.macrotext1, text, "the same click")
+    state.units.target = mob("Creature-3", "Shaman", {power = 0, mana = 500})
     emit(state, "PLAYER_TARGET_CHANGED")
-    equal(#bodies, count + 1)
+    equal(button.mark.text, "T")
+    equal(#bodies, count, "the macro is not rewritten for a new mob")
     -- Last-used mode: the slot recasts the last curse; no marker.
     store.curseMode = "last"
     tracker:ApplySmartCurse()
@@ -5287,7 +5297,6 @@ test("smart mode: the pinned Curse slot picks by mob out of combat, and the mark
     tracker:ApplySmartCurse()
     equal(button.mark.text, "")
 end)
-
 test("no Curse of Weakness: no smart curse, no macro body, no keybind click", function()
     local state = fixture()
     curseWorld(state, {target = mob("Creature-1", "Grunt")}, {{1714, "Curse of Tongues"}, {172, "Corruption"}})

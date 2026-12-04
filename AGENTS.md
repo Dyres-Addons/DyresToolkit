@@ -1055,12 +1055,26 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
 - Smart curse (2.7.0; Dyre, 2026-11-10, from a WTF player comment): the
   Curse slot's ClassData `smart` = {weakness, tongues, elements,
   recklessness} (first ranks; cast by name). A secure click cannot read the
-  mob in combat (no macro condition tests mana or class; attributes lock),
-  so: Alt Recklessness, Shift Weakness, Ctrl Tongues (else Weakness), no
-  modifier the smart pick (`SmartCursePick`: Tongues on a mob with mana
-  (`UnitHasMana`: power type 0 with a max above 0; nil for secret), else
-  Elements, else Weakness), set out of combat on target, focus, and power
-  changes, only when a pick changed. `SmartCurseMacro(names, pick, unit)`.
+  mob in combat (no macro condition tests mana or class; attributes lock).
+  The keys (2.23.0, `SMART_CURSE_FIXED` 1; apancy on CurseForge,
+  2026-12-04: the "! Curse" macro had Weakness and no Elements; Dyre:
+  "Normal scenario and most fights, if the Warlock knows Curse of Elements,
+  use that. Especially on Raid bosses/fights."; "nomod: elements, ctrl:
+  weakness, shift: tounges"; "I don't even consider Recklessness or
+  Exhaustion in this, because they are situational"; asked whether the slot
+  should pick by mob: "Fixed everywhere"): one fixed map for the macro, the
+  keybind, and the pinned Curse slot, the same in and out of combat. No
+  modifier `SmartCurseDefault` (Elements, else Weakness), Ctrl Weakness,
+  Shift Tongues; each clause only for a known curse that is not the
+  no-modifier one (Weakness alone: `/use Curse of Weakness`). No
+  Recklessness (the `smart` data keeps its ID). A new mob changes no click
+  and no macro. `SmartCursePick` (Tongues on a mob with mana (`UnitHasMana`:
+  power type 0 with a max above 0; nil for secret), else Elements, else
+  Weakness) now drives only the marker, so a T says Shift-click. Before:
+  Alt Recklessness, Shift Weakness, Ctrl Tongues, and the no-modifier curse
+  picked by mob out of combat. The "last" mode (recast the last curse) is
+  unchanged (Dyre: "keep the re-apply in the trackers once a choice is
+  made"). `SmartCurseMacro(names, pick, unit)`.
   `store.curseMode` "smart" makes the pinned Curse slot cast it ("last", the
   default, keeps the last-used recast); the marker (T, E, W on the icon's
   corner) reads the mob at any time, in smart mode, unless

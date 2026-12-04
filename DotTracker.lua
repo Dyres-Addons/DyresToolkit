@@ -143,10 +143,17 @@ end
 
 -- The smart curse (2.7.0; Dyre, 2026-11-10, on a WTF player comment). A
 -- secure click cannot read the mob in combat (no macro condition tests mana
--- or class, and attributes are locked), so modifiers choose: Alt
--- Recklessness, Shift Weakness, Ctrl Tongues (else Weakness), and no
--- modifier the smart pick, set out of combat from the mob. The marker reads
--- the mob at any time, so it still shows the best curse in combat.
+-- or class, and attributes are locked), so modifiers choose. One fixed map
+-- for the "! Curse" macro, its key, and the Curse slot (2.23.0; apancy on
+-- CurseForge, 2026-12-04, expected Elements; Dyre: "Normal scenario and most
+-- fights, if the Warlock knows Curse of Elements, use that. Especially on
+-- Raid bosses/fights."; "nomod: elements, ctrl: weakness, shift: tounges";
+-- "I don't even consider Recklessness or Exhaustion in this, because they
+-- are situational"; then "Fixed everywhere"): no modifier Elements (else
+-- Weakness), Ctrl Weakness, Shift Tongues; a clause only for a curse you
+-- know that differs from the no-modifier one. The marker reads the mob at
+-- any time and shows its best curse (T Tongues on a caster), so a T says
+-- Shift-click.
 local SMART_MARKS = {tongues = "T", elements = "E", weakness = "W"}
 
 -- True for a mob with a mana bar, false for one without, nil when unknown
@@ -170,8 +177,9 @@ function DyresToolkit.UnitHasMana(unit)
 end
 
 -- names: the known spell names {weakness, tongues, elements, recklessness}.
--- The no-modifier curse and its key: Tongues on a mob with mana (if known),
--- else Elements (if known), else Weakness; nil without Weakness.
+-- The best curse for a mob and its key (the marker): Tongues on a mob with
+-- mana (if known), else Elements (if known), else Weakness; nil without
+-- Weakness.
 function DyresToolkit.SmartCursePick(names, unit)
     if type(names) ~= "table" or not names.weakness then
         return nil
@@ -185,26 +193,41 @@ function DyresToolkit.SmartCursePick(names, unit)
     return names.weakness, "weakness"
 end
 
+-- The no-modifier curse of every smart click: Elements, else Weakness; nil
+-- without Weakness.
+function DyresToolkit.SmartCurseDefault(names)
+    if type(names) ~= "table" or not names.weakness then
+        return nil
+    end
+    return names.elements or names.weakness
+end
+
 -- The macro text. With a unit, every clause aims there (a pinned slot);
--- without, the game's own aim (the "! Curse" macro and the keybind).
+-- without, the game's own aim (the "! Curse" macro and the keybind). Shift
+-- Tongues and Ctrl Weakness only when known and not the no-modifier curse.
 function DyresToolkit.SmartCurseMacro(names, pick, unit)
     if type(names) ~= "table" or not names.weakness then
         return nil
     end
-    pick = pick or DyresToolkit.SmartCursePick(names)
+    pick = pick or DyresToolkit.SmartCurseDefault(names)
     local aim = unit and ("@" .. unit .. (unit == "focus" and ",exists" or "") .. ",harm,nodead") or nil
     local function When(modifier)
         return "[" .. (aim and (aim .. ",") or "") .. "mod:" .. modifier .. "] "
     end
     local clauses = {}
-    if names.recklessness then
-        clauses[#clauses + 1] = When("alt") .. names.recklessness
+    if names.tongues and names.tongues ~= pick then
+        clauses[#clauses + 1] = When("shift") .. names.tongues
     end
-    clauses[#clauses + 1] = When("shift") .. names.weakness
-    clauses[#clauses + 1] = When("ctrl") .. (names.tongues or names.weakness)
+    if names.weakness ~= pick then
+        clauses[#clauses + 1] = When("ctrl") .. names.weakness
+    end
     clauses[#clauses + 1] = (aim and ("[" .. aim .. "] ") or "") .. pick
     return "/use " .. table.concat(clauses, "; ")
 end
+
+-- `SMART_CURSE_FIXED`: the fixed map above (2.23.0), a flag for owners'
+-- help texts.
+DyresToolkit.SMART_CURSE_FIXED = 1
 
 -- spec (required: addon, store, slots or class, names):
 --   addon       the owning AddOn's folder name
@@ -966,12 +989,14 @@ function DyresToolkit.CreateDotTracker(spec)
         return store.curseMode == "smart"
     end
 
-    -- The smart pick each place's click was last set to ("macro" is the
-    -- unit-less one), so a target change rewrites only what changed.
+    -- The no-modifier curse each place's click was last set to ("macro" is
+    -- the unit-less one). It is fixed (SmartCurseDefault), so a new mob
+    -- changes no click; only the spells you know change it.
     local function SmartPicks(names)
-        local picks = {macro = DyresToolkit.SmartCursePick(names, "target") or false}
-        for key, pinned in pairs(tracker.pinned) do
-            picks[key] = DyresToolkit.SmartCursePick(names, pinned.unit) or false
+        local pick = DyresToolkit.SmartCurseDefault(names) or false
+        local picks = {macro = pick}
+        for key in pairs(tracker.pinned) do
+            picks[key] = pick
         end
         return picks
     end
@@ -1043,11 +1068,12 @@ function DyresToolkit.CreateDotTracker(spec)
         local names = button.smart
         if names then
             GameTooltip:SetText("Smart curse on your " .. button.unit .. ".", 1, 1, 1)
-            GameTooltip:AddLine("Click: " .. button.spellName .. " (picked out of combat)", 1, 1, 1)
-            GameTooltip:AddLine("Ctrl-click: " .. (names.tongues or names.weakness), 1, 1, 1)
-            GameTooltip:AddLine("Shift-click: " .. names.weakness, 1, 1, 1)
-            if names.recklessness then
-                GameTooltip:AddLine("Alt-click: " .. names.recklessness, 1, 1, 1)
+            GameTooltip:AddLine("Click: " .. button.spellName, 1, 1, 1)
+            if names.tongues and names.tongues ~= button.spellName then
+                GameTooltip:AddLine("Shift-click: " .. names.tongues, 1, 1, 1)
+            end
+            if names.weakness ~= button.spellName then
+                GameTooltip:AddLine("Ctrl-click: " .. names.weakness, 1, 1, 1)
             end
             GameTooltip:AddLine("The letter shows the best curse for this mob: T Tongues for a caster, "
                 .. "else E Elements or W Weakness.", 0.7, 0.7, 0.7, true)
@@ -2053,7 +2079,7 @@ function DyresToolkit.CreateDotTracker(spec)
     function tracker:SmartCurseBody()
         local names = SmartNames()
         return names and ("#showtooltip\n" .. DyresToolkit.SmartCurseMacro(names,
-            (DyresToolkit.SmartCursePick(names, "target"))))
+            DyresToolkit.SmartCurseDefault(names)))
     end
 
     -- Lines for the owner's debug command (it adds its own prefix).
