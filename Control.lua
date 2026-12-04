@@ -726,6 +726,7 @@ function DyresToolkit.CreateControlTracker(spec)
             holder:SetPoint("TOPLEFT", spec.parent, "TOPLEFT", 0, -(index - 1) * (look.height + look.gap))
         end
         holder:RegisterForClicks("AnyUp", "AnyDown")
+        DyresToolkit.PassOtherButtons(holder)
         holder:SetAttribute("useOnKeyDown", false)
         Draggable(holder)
         holder:SetScript("OnEnter", ShowTooltip)
@@ -755,6 +756,7 @@ function DyresToolkit.CreateControlTracker(spec)
             box:SetPoint("BOTTOMLEFT", spec.parent, "TOPLEFT", 0, look.gap)
         end
         box:RegisterForClicks("AnyUp", "AnyDown")
+        DyresToolkit.PassOtherButtons(box)
         box:SetAttribute("useOnKeyDown", false)
         Draggable(box)
         local def = tracker.focusDef

@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.22.1
+### Fixes
+- The DoT tracker panels no longer block your mouse. Before, every click over a panel was lost, even over its empty parts, so you couldn't click a mob, steer, or turn with a side mouse button there. Now clicks go through to the game. On the recast slots, the left button still recasts your DoT, and every other button goes through. Thanks to codger916 on CurseForge for reporting it.
+
 ## 2.22.0
 ### Features
 - New "Text to Speech voice" setting on the Dyre's AddOns page. Pick any voice your game has, like Zira, and every Dyre's AddOn that speaks uses it, while your chat keeps the game's own voice. "The game's voice" is the default. Needs Dyre's Sounds 1.8.0 or later. Thanks to FlagsForEveryoneBeFairNow on CurseForge for asking.

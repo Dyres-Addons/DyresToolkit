@@ -464,6 +464,10 @@ function DyresToolkit.SetOutlineLabel(frame, mover, label, opts)
     if not state and type(frame.HookScript) == "function" then
         state = {}
         outlineHooked[frame] = state
+        -- The client turns the mouse on for a frame that gets an OnEnter
+        -- script, and a frame that takes the mouse catches every click. A
+        -- frame set to let clicks through (a DoT tracker panel) keeps that.
+        local mouse = type(frame.IsMouseEnabled) == "function" and frame:IsMouseEnabled()
         frame:HookScript("OnEnter", function(self)
             if state.locked() or not GameTooltip then
                 return
@@ -485,6 +489,9 @@ function DyresToolkit.SetOutlineLabel(frame, mover, label, opts)
         frame:HookScript("OnDragStop", function()
             state.place()
         end)
+        if mouse == false and type(frame.EnableMouse) == "function" then
+            frame:EnableMouse(false)
+        end
     end
     if state then
         state.name, state.tips, state.locked, state.place = opts.name, tips, Locked, Place

@@ -67,6 +67,7 @@ I build Dyre's AddOns as a family of small AddOns, so you only install the ones 
 - Warlock Tools Forever and Mage Tools Forever show the settings of their companion AddOns on their own pages, so you set up your whole class in one place. Each feature has an on/off switch on the main page.
 - When a companion AddOn is missing, its page tells you what it adds and where to get it.
 - You can turn off the welcome message each AddOn writes in chat at login. Errors and problems still show.
+- **Text to Speech voice**: pick any voice your game has, like Zira, and every Dyre's AddOn that speaks uses it, while your chat keeps the game's own voice. It needs Dyre's Sounds 1.8.0 or later. Thanks to FlagsForEveryoneBeFairNow on CurseForge for asking.
 
 ### Profiles
 - Each character has its own profile. It holds the settings, frame positions, sizes, and sounds of every Dyre's AddOn.

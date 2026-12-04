@@ -222,6 +222,21 @@ function DyresToolkit.SpeechVoice()
     return nil
 end
 
+-- A click slot (a DoT tracker recast slot, a Fear or Banish slot) needs only
+-- the left button. Every other mouse button goes through it to the game, so
+-- turning, mouselook, or a binding on a side button still works with the
+-- pointer over a slot. The game lets this change only out of combat.
+local PASS_BUTTONS = {"RightButton", "MiddleButton", "Button4", "Button5"}
+
+function DyresToolkit.PassOtherButtons(frame)
+    if type(frame) == "table" and type(frame.SetPassThroughButtons) == "function"
+            and not InCombatLockdown() then
+        frame:SetPassThroughButtons(unpack(PASS_BUTTONS))
+        return true
+    end
+    return false
+end
+
 function ns.SetSpeechVoice(id)
     ns.db.speechVoice = ns.SanitizeDB({speechVoice = tonumber(id)}).speechVoice
 end

@@ -1135,6 +1135,7 @@ function DyresToolkit.CreateDotTracker(spec)
             PlaceSlot(button, row, position)
             button:SetFrameLevel(row.container:GetFrameLevel() + 10)
             button:RegisterForClicks("AnyUp", "AnyDown")
+            DyresToolkit.PassOtherButtons(button)
             button:SetAttribute("useOnKeyDown", false)
             button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
             button.unit = pinned.unit

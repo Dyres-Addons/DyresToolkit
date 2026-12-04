@@ -3518,6 +3518,7 @@ local function uiFrame(state, kind, name, parent, template)
     function methods:SetAttribute(key, value) self.attributes[key] = value end
     function methods:SetScale(scale) self.scale = scale end
     function methods:EnableMouse(enabled) self.mouse = enabled end
+    function methods:SetPassThroughButtons(...) self.passThrough = {...} end
     function methods:SetSize(width, height) self.width, self.height = width, height end
     function methods:SetPoint(...) self.point = {...} end
     function methods:ClearAllPoints() self.point = nil end
@@ -3537,7 +3538,18 @@ local function uiFrame(state, kind, name, parent, template)
     function frame:RegisterEvent(event) self.events[event] = true end
     function frame:UnregisterEvent(event) self.events[event] = nil end
     function frame:RegisterUnitEvent(event) self.events[event] = true end
-    function frame:SetScript(script, callback) self.scripts[script] = callback end
+    -- As the client: a mouse script turns the frame's mouse on.
+    local MOUSE_SCRIPTS = {OnEnter = true, OnLeave = true, OnMouseDown = true, OnMouseUp = true}
+    function frame:SetScript(script, callback)
+        self.scripts[script] = callback
+        if callback and MOUSE_SCRIPTS[script] then self.mouse = true end
+    end
+    function frame:HookScript(script, callback)
+        self.hooks = self.hooks or {}
+        self.hooks[script] = callback
+        if MOUSE_SCRIPTS[script] then self.mouse = true end
+    end
+    function frame:IsMouseEnabled() return self.mouse == true end
     function frame:SetAlpha(alpha) self.alpha = alpha end
     function frame:SetParent(newParent) self.parent = newParent end
     function frame:IsForbidden() return false end
@@ -4743,6 +4755,62 @@ test("the pinned rows' outline width: 3 px by default, 0 draws none, at most 20,
     store.outlineWidth = "junk"
     tracker:Rebuild()
     equal(tracker.stack.height, defaultHeight, "a bad value is the default")
+end)
+
+-- 2.22.1 (codger916, a DDT player: side mouse buttons bound to turning did
+-- nothing over the DoT tracker; Dyre: "build the fix").
+local function passesOnlyLeft(button, label)
+    local passed = {}
+    for _, name in ipairs(button.passThrough or {}) do passed[name] = true end
+    for _, name in ipairs({"RightButton", "MiddleButton", "Button4", "Button5"}) do
+        equal(passed[name], true, label .. ": " .. name .. " goes through to the game")
+    end
+    equal(passed.LeftButton, nil, label .. ": the left button still clicks")
+end
+
+test("click slots take only the left button; other mouse buttons go through to the game", function()
+    local state = fixture()
+    dotWorld(state)
+    local tracker = dotTracker(state)
+    for _, key in ipairs({"target", "focus"}) do
+        local count = 0
+        for _, button in pairs(tracker.pinned[key].casts) do
+            passesOnlyLeft(button, key .. " recast slot")
+            count = count + 1
+        end
+        assert(count > 0, key .. " has recast slots")
+    end
+    state = fixture()
+    controlWorld(state, {target = mob("Creature-1", "Grunt")})
+    local control = warlockTracker(state)
+    for index, row in ipairs(control.rows) do
+        passesOnlyLeft(row.holder, "Fear and Banish slot " .. index)
+    end
+end)
+
+test("locked DoT tracker panels let every click through to the world", function()
+    local state = fixture()
+    dotWorld(state)
+    local tracker = dotTracker(state)
+    for key, frame in pairs(tracker.sections) do
+        equal(frame.mouse, false, key .. " panel takes no mouse")
+        assert(frame.hooks and frame.hooks.OnEnter, key .. " panel keeps its outline tooltip hook")
+    end
+    for key, row in pairs(tracker.pinned) do
+        equal(row.mouse, false, key .. " row takes no mouse while locked")
+    end
+end)
+
+test("no pass-through change in combat, and none on a client without it", function()
+    local state = fixture()
+    local toolkit = state.toolkit
+    state.combat = true
+    local frame = {SetPassThroughButtons = function(self) self.passThrough = true end}
+    equal(toolkit.PassOtherButtons(frame), false, "combat: the game blocks it")
+    equal(frame.passThrough, nil)
+    state.combat = false
+    equal(toolkit.PassOtherButtons(frame), true)
+    equal(toolkit.PassOtherButtons({}), false, "no API: nothing breaks")
 end)
 
 -- 2.10.3 (treadpool, a DDT player, 2026-11-17: "only showed the DoTs that are
