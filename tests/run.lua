@@ -7027,6 +7027,41 @@ test("proc cues: unlocked, both sample arcs show in the proc's color; the widget
     equal(handle.Preview("missilebarrage"), false, "no preview in combat")
 end)
 
+-- 2.24.0 (Dyre, 2026-12-04: "give me a /dbr show \"proc name\" command" for
+-- screenshots).
+test("proc cues: ShowSample shows one proc's arcs while locked, until cleared or combat", function()
+    local state = fixture()
+    procWorld(state)
+    local handle = procAddon(state)
+    local samples = {}
+    for _, texture in ipairs(handle.Frame().textures) do
+        samples[texture.texture] = texture
+    end
+    equal(handle.Frame().shown, false, "nothing learned: hidden")
+    equal(handle.ShowSample("missilebarrage"), true, "not learned yet: still shown, for a screenshot")
+    equal(handle.Sample(), "missilebarrage")
+    equal(handle.Frame().shown, true)
+    equal(samples[PROC_ARC].shown, true, "locked, with no outline")
+    equal(samples[PROC_ARC_LEFT].shown, true)
+    equal(samples[PROC_ARC_LEFT].color[2], 0.35, "in the proc's color")
+    local ok, why = handle.ShowSample("nope")
+    equal(ok, false)
+    equal(why, "unknown")
+    equal(handle.Sample(), "missilebarrage", "a bad name changes nothing")
+    equal(handle.ShowSample(), true)
+    equal(handle.Sample(), nil, "cleared")
+    equal(samples[PROC_ARC].shown, false)
+    equal(handle.Frame().shown, false)
+    handle.ShowSample("missilebarrage")
+    emit(state, "PLAYER_REGEN_DISABLED")
+    equal(handle.Sample(), nil, "a fight ends it")
+    equal(samples[PROC_ARC].shown, false)
+    state.combat = true
+    ok, why = handle.ShowSample("missilebarrage")
+    equal(ok, false)
+    equal(why, "combat")
+end)
+
 test("proc cues: events only, no polling, and no combat log", function()
     local text = assert(io.open("Procs.lua")):read("*a")
     for line in text:gmatch("[^\n]+") do

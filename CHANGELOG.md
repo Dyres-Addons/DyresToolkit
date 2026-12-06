@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.24.0
+### Features
+- Dyre's AddOns can now show a proc's arcs on screen on request, so you can see what one looks like or take a screenshot of it. Dyre's Buff Reminders uses this for its new /dbr show command.
+
 ## 2.23.0
 ### Other changes
 - The smart curse now casts Curse of the Elements with a plain click, on the "! Curse" macro, its key, and the DoT tracker's Curse slot. Hold Ctrl for Curse of Weakness and Shift for Curse of Tongues. If you don't know Elements yet, a plain click casts Weakness. Recklessness is gone from it, since you only want it now and then. The letter on the Curse slot still shows the best curse for that mob, so a T means Shift-click. Thanks to apancy on CurseForge for asking.

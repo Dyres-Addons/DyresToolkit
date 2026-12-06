@@ -812,6 +812,7 @@ function DyresToolkit.RegisterProcs(spec)
     -- sample arcs, full, in the first such proc's color, to place it.
     local function Refresh()
         local any, sample = false, nil
+        local preview = state.preview
         local combat = InCombatLockdown()
         for _, proc in ipairs(list) do
             local on = Active(proc) and Switch("arc", proc.key)
@@ -833,7 +834,9 @@ function DyresToolkit.RegisterProcs(spec)
                 ShowUsable(proc)
             end
         end
-        state.frame:SetShown(any)
+        -- A preview (ShowSample) shows its proc's arcs, also while locked.
+        sample = preview or sample
+        state.frame:SetShown(any or preview ~= nil)
         local unlocked = not DyresToolkit.IsLocked()
         local art = sample and arts[sample.key]
         for key, texture in pairs(state.samples) do
@@ -842,7 +845,7 @@ function DyresToolkit.RegisterProcs(spec)
                 texture:SetTexture(art[key])
                 texture:SetVertexColor(color[1], color[2], color[3])
             end
-            texture:SetShown(unlocked and sample ~= nil)
+            texture:SetShown((unlocked or preview ~= nil) and sample ~= nil)
         end
     end
 
@@ -922,6 +925,35 @@ function DyresToolkit.RegisterProcs(spec)
             end
         end
         return false, nil
+    end
+
+    -- One proc's arcs on screen (2.24.0; Dyre, 2026-12-04, for screenshots:
+    -- "a /dbr show \"proc name\" command"): both sample arcs, full, in its art
+    -- and color, as while unlocked but with no outline. Any proc of your
+    -- class, learned or not. Out of combat only; it stays until ShowSample()
+    -- with no key, another key, or combat (events only, no timer). Returns
+    -- true, or false and "combat" or "unknown".
+    function handle.ShowSample(key)
+        if InCombatLockdown() then
+            return false, "combat"
+        end
+        local found
+        for _, proc in ipairs(list) do
+            if proc.key == key then
+                found = proc
+            end
+        end
+        if key ~= nil and not found then
+            return false, "unknown"
+        end
+        state.preview = found
+        Refresh()
+        return true
+    end
+
+    -- The key of the proc ShowSample shows, or nil.
+    function handle.Sample()
+        return state.preview and state.preview.key or nil
     end
 
     -- The procs of this character's class, in settings order.
@@ -1070,6 +1102,12 @@ function DyresToolkit.RegisterProcs(spec)
             if CheckTalents() then
                 handle.Apply()
             end
+        elseif event == "PLAYER_REGEN_DISABLED" then
+            -- A fight ends a preview (ShowSample): real procs only.
+            if state.preview then
+                state.preview = nil
+                Refresh()
+            end
         elseif event == "PLAYER_REGEN_ENABLED" then
             if state.ownerPending then
                 state.ownerPending = false
@@ -1097,6 +1135,7 @@ function DyresToolkit.RegisterProcs(spec)
     end
     RegisterIfValid(events, "SPELLS_CHANGED")
     RegisterIfValid(events, "PLAYER_REGEN_ENABLED")
+    RegisterIfValid(events, "PLAYER_REGEN_DISABLED")
     if type(events.RegisterUnitEvent) == "function" then
         events:RegisterUnitEvent("UNIT_AURA", "player")
     else
