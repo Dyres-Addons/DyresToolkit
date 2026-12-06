@@ -4,6 +4,13 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.24.1
+### Features
+- Dyre's AddOns can now show a proc's arcs on screen on request, so you can see what one looks like or take a screenshot of it. Dyre's Buff Reminders uses this for its new /dbr show command.
+
+### Other changes
+- 2.24.0 didn't reach CurseForge, so this release brings it there. Nothing else changed.
+
 ## 2.24.0
 ### Features
 - Dyre's AddOns can now show a proc's arcs on screen on request, so you can see what one looks like or take a screenshot of it. Dyre's Buff Reminders uses this for its new /dbr show command.
