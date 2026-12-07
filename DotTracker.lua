@@ -150,10 +150,11 @@ end
 -- Raid bosses/fights."; "nomod: elements, ctrl: weakness, shift: tounges";
 -- "I don't even consider Recklessness or Exhaustion in this, because they
 -- are situational"; then "Fixed everywhere"): no modifier Elements (else
--- Weakness), Ctrl Weakness, Shift Tongues; a clause only for a curse you
--- know that differs from the no-modifier one. The marker reads the mob at
--- any time and shows its best curse (T Tongues on a caster), so a T says
--- Shift-click.
+-- Weakness); a clause only for a curse you know that differs from the
+-- no-modifier one. 2.25.0 (Dyre, 2026-12-06, after runners pulled more
+-- packs in a dungeon): Ctrl+Shift Weakness, Ctrl Tongues, Shift
+-- Recklessness. The marker reads the mob at any time and shows its best
+-- curse (T Tongues on a caster), so a T says Ctrl-click.
 local SMART_MARKS = {tongues = "T", elements = "E", weakness = "W"}
 
 -- True for a mob with a mana bar, false for one without, nil when unknown
@@ -203,31 +204,40 @@ function DyresToolkit.SmartCurseDefault(names)
 end
 
 -- The macro text. With a unit, every clause aims there (a pinned slot);
--- without, the game's own aim (the "! Curse" macro and the keybind). Shift
--- Tongues and Ctrl Weakness only when known and not the no-modifier curse.
+-- without, the game's own aim (the "! Curse" macro and the keybind).
+-- Ctrl+Shift Weakness, Ctrl Tongues, Shift Recklessness (2.25.0; Dyre,
+-- 2026-12-06: "make shift: recklessness - this is to stop runners from
+-- pulling more packs, ctrl: tongues , ctrl+shift: weakness; nomod
+-- elements"), each only when known and not the no-modifier curse. The
+-- Ctrl+Shift clause comes first: [mod:ctrl] and [mod:shift] are also true
+-- while both keys are held.
 function DyresToolkit.SmartCurseMacro(names, pick, unit)
     if type(names) ~= "table" or not names.weakness then
         return nil
     end
     pick = pick or DyresToolkit.SmartCurseDefault(names)
     local aim = unit and ("@" .. unit .. (unit == "focus" and ",exists" or "") .. ",harm,nodead") or nil
-    local function When(modifier)
-        return "[" .. (aim and (aim .. ",") or "") .. "mod:" .. modifier .. "] "
+    local function When(modifiers)
+        return "[" .. (aim and (aim .. ",") or "") .. modifiers .. "] "
     end
     local clauses = {}
-    if names.tongues and names.tongues ~= pick then
-        clauses[#clauses + 1] = When("shift") .. names.tongues
-    end
     if names.weakness ~= pick then
-        clauses[#clauses + 1] = When("ctrl") .. names.weakness
+        clauses[#clauses + 1] = When("mod:ctrl,mod:shift") .. names.weakness
+    end
+    if names.tongues and names.tongues ~= pick then
+        clauses[#clauses + 1] = When("mod:ctrl") .. names.tongues
+    end
+    if names.recklessness and names.recklessness ~= pick then
+        clauses[#clauses + 1] = When("mod:shift") .. names.recklessness
     end
     clauses[#clauses + 1] = (aim and ("[" .. aim .. "] ") or "") .. pick
     return "/use " .. table.concat(clauses, "; ")
 end
 
--- `SMART_CURSE_FIXED`: the fixed map above (2.23.0), a flag for owners'
--- help texts.
-DyresToolkit.SMART_CURSE_FIXED = 1
+-- `SMART_CURSE_FIXED`: the fixed map above, a flag for owners' help texts.
+-- 1 (2.23.0): Ctrl Weakness, Shift Tongues. 2 (2.25.0): Ctrl+Shift
+-- Weakness, Ctrl Tongues, Shift Recklessness.
+DyresToolkit.SMART_CURSE_FIXED = 2
 
 -- spec (required: addon, store, slots or class, names):
 --   addon       the owning AddOn's folder name
@@ -1070,10 +1080,13 @@ function DyresToolkit.CreateDotTracker(spec)
             GameTooltip:SetText("Smart curse on your " .. button.unit .. ".", 1, 1, 1)
             GameTooltip:AddLine("Click: " .. button.spellName, 1, 1, 1)
             if names.tongues and names.tongues ~= button.spellName then
-                GameTooltip:AddLine("Shift-click: " .. names.tongues, 1, 1, 1)
+                GameTooltip:AddLine("Ctrl-click: " .. names.tongues, 1, 1, 1)
+            end
+            if names.recklessness and names.recklessness ~= button.spellName then
+                GameTooltip:AddLine("Shift-click: " .. names.recklessness, 1, 1, 1)
             end
             if names.weakness ~= button.spellName then
-                GameTooltip:AddLine("Ctrl-click: " .. names.weakness, 1, 1, 1)
+                GameTooltip:AddLine("Ctrl+Shift-click: " .. names.weakness, 1, 1, 1)
             end
             GameTooltip:AddLine("The letter shows the best curse for this mob: T Tongues for a caster, "
                 .. "else E Elements or W Weakness.", 0.7, 0.7, 0.7, true)

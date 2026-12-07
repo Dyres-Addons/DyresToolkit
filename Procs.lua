@@ -41,6 +41,25 @@ local DyresToolkit = ns.toolkit
 -- radii 89 and 118 of 128 (below). The game cannot tell AddOn code whether
 -- a texture file is there, so each AddOn tests its own files.
 --
+-- Looks (2.25.0; Dyre, 2026-12-06, after invalidcommand on CurseForge could
+-- not tell Clearcasting from Missile Barrage: "a more clearly 'frost arc'
+-- ..., 'fire arc' ..., 'arcane arc' ..., maybe a 'shadow arc' ..., and then
+-- let people set colors for the arcane arc"): spec.looks is a list of art,
+-- each with a key and a label ({key, label, right, left, tint}, the paths
+-- under the same rules as art). A proc's `look` names its default. The
+-- player picks a look per proc (store.look[key]) and, for a tinted look, a
+-- color (store.color[key], a key of PROC_ARC_COLORS; none: the proc's own).
+-- Art in use: the player's look, else the proc's look, else its art as
+-- above. Static textures only: a change re-skins the arcs that exist, out of
+-- combat (the containers are forbidden in combat), with no rebuild.
+--
+-- Size (2.25.0; Dyre, 2026-12-06, for Dyre's Buff Reminders: "50% taller,
+-- 10% wider", with more pixels, not a scaled texture): art (and a look) may
+-- give its own region at 100% arc size: width and height (units) and inset
+-- (the ring center's distance in from the flat side, units), for a texture
+-- of any power-of-two shape whose ring center is that far in and halfway
+-- up. Without them, the geometry above. The widget holds the largest art.
+--
 -- Stacks (Dyre, 2026-11-18, from players of other proc AddOns: "Fingers of
 -- frost procs should drop one side when 1 stack is consumed"): AddOn code
 -- cannot read the stack count in combat, so the game decides. The right
@@ -86,8 +105,9 @@ DyresToolkit.PROC_OWNER_PRIORITY = 10
 -- only for the AddOn that owns its kind, so an older DSU steps aside.
 DyresToolkit.PROC_OWNER_PRIORITY_HOME = 20
 -- What this engine offers, for feature tests: 2 (2.12.0) adds spec.priority,
--- the owner gate, arcOn, and sound for usable procs.
-DyresToolkit.PROC_ENGINE_VERSION = 2
+-- the owner gate, arcOn, and sound for usable procs; 3 (2.25.0) spec.looks,
+-- proc.look, and the player's look and color per proc.
+DyresToolkit.PROC_ENGINE_VERSION = 3
 -- A usable proc's sound plays at most once per this many seconds (rage makes
 -- the answer flicker; Dyre's Buff Reminders' reactive chimes used 3).
 local USABLE_SOUND_GAP = 3
@@ -111,8 +131,28 @@ local SIDES = {
     {key = "left", point = "RIGHT", sign = 1},
     {key = "right", point = "LEFT", sign = -1},
 }
+local SIDE_BY_KEY = {left = SIDES[1], right = SIDES[2]}
 local DEFAULT_ART = {right = TEXTURES .. "ProcArc", left = TEXTURES .. "ProcArcLeft", tint = true}
 local WHITE_TINT = {1, 1, 1}
+-- The colors a player can give a tinted look (2.25.0), in menu order.
+DyresToolkit.PROC_ARC_COLORS = {
+    {key = "blue", label = "Blue", color = {0.3, 0.55, 1}},
+    {key = "lightblue", label = "Light blue", color = {0.62, 0.8, 1}},
+    {key = "teal", label = "Teal", color = {0.2, 0.9, 0.85}},
+    {key = "green", label = "Green", color = {0.3, 1, 0.4}},
+    {key = "yellow", label = "Yellow", color = {1, 0.9, 0.3}},
+    {key = "orange", label = "Orange", color = {1, 0.55, 0.15}},
+    {key = "red", label = "Red", color = {1, 0.3, 0.25}},
+    {key = "pink", label = "Pink", color = {1, 0.45, 0.8}},
+    {key = "purple", label = "Purple", color = {0.7, 0.4, 1}},
+    {key = "white", label = "White", color = {1, 1, 1}},
+}
+local ARC_COLOR_BY_KEY = {}
+for _, entry in ipairs(DyresToolkit.PROC_ARC_COLORS) do
+    ARC_COLOR_BY_KEY[entry.key] = entry
+end
+-- The color menu's first choice: the proc's own color (nothing saved).
+local OWN_COLOR = "default"
 local OUTER_SPAN = 118 / 128
 local CENTER_X = 8 / 128
 local ARC_SCALE = 1.1
@@ -122,7 +162,8 @@ local ARC_WIDTH = RING_SIZE * ARC_SCALE
 local ARC_HEIGHT = ARC_WIDTH * OUTER_SPAN
 local CENTER_INSET = ARC_WIDTH * CENTER_X
 -- The widget: both arcs side by side, centered on the caster.
-local WIDGET_WIDTH = 2 * (ARC_WIDTH - CENTER_INSET)
+-- An art's own size (2.25.0) is kept only within these, in units.
+local ART_MIN_SIZE, ART_MAX_SIZE = 40, 800
 local WIDGET_KEY = "procarcs"
 local WIDGET_TITLE = "Proc arcs"
 local DEFAULT_PLACE = {point = "CENTER", relativePoint = "CENTER", x = 0, y = -20}
@@ -217,12 +258,46 @@ local function ValidArt(art, addon)
             return nil
         end
     end
-    return {right = art.right, left = art.left, tint = art.tint ~= false}
+    local clean = {right = art.right, left = art.left, tint = art.tint ~= false}
+    -- Its own size (2.25.0), when all three are sane; else the default.
+    local width, height, inset = art.width, art.height, art.inset
+    if type(width) == "number" and type(height) == "number" and type(inset) == "number"
+            and width >= ART_MIN_SIZE and width <= ART_MAX_SIZE and height >= ART_MIN_SIZE
+            and height <= ART_MAX_SIZE and inset >= 0 and inset < width / 2 then
+        clean.width, clean.height, clean.inset = width, height, inset
+    end
+    return clean
 end
 
--- The color an arc's art is drawn in: the proc's when the art is tinted.
-local function ArtColor(proc, art)
-    if art.tint and type(proc.color) == "table" then
+-- The AddOn's looks (2.25.0) that pass: {list, byKey}, each a new table
+-- with key, label, right, left, tint.
+local function ValidLooks(looks, addon)
+    local valid = {list = {}, byKey = {}}
+    for _, look in ipairs(type(looks) == "table" and looks or {}) do
+        if type(look) == "table" and type(look.key) == "string" and look.key:find("^[%w_]+$")
+                and type(look.label) == "string" and look.label:find("%S") and not valid.byKey[look.key] then
+            local art = ValidArt(look, addon)
+            if art then
+                art.key, art.label = look.key, look.label
+                valid.list[#valid.list + 1] = art
+                valid.byKey[art.key] = art
+            end
+        end
+    end
+    return valid
+end
+
+-- The color an arc's art is drawn in: for tinted art the player's color
+-- (choice, a PROC_ARC_COLORS key), else the proc's.
+local function ArtColor(proc, art, choice)
+    if not art.tint then
+        return WHITE_TINT
+    end
+    local entry = type(choice) == "string" and ARC_COLOR_BY_KEY[choice]
+    if entry then
+        return entry.color
+    end
+    if type(proc.color) == "table" then
         return proc.color
     end
     return WHITE_TINT
@@ -315,7 +390,9 @@ function DyresToolkit.SanitizeProcs(saved, procs)
         return type(saved[name]) == "table" and saved[name] or {}
     end
     local arc, sound, sounds = Part("arc"), Part("sound"), Part("sounds")
-    local clean = {arc = {}, sound = {}, sounds = {}, position = SanitizePosition(saved.position),
+    local look, color = Part("look"), Part("color")
+    local clean = {arc = {}, sound = {}, sounds = {}, look = {}, color = {},
+        position = SanitizePosition(saved.position),
         scale = type(saved.scale) == "number" and saved.scale or nil, enabled = saved.enabled ~= false}
     for _, proc in ipairs(type(procs) == "table" and procs or {}) do
         if ValidProc(proc) then
@@ -333,6 +410,16 @@ function DyresToolkit.SanitizeProcs(saved, procs)
                 clean.sounds[proc.key] = DyresToolkit.SanitizeUsableProcSound(sounds[proc.key], proc.sound)
             else
                 clean.sounds[proc.key] = DyresToolkit.SanitizeProcSound(sounds[proc.key], proc.sound)
+            end
+            -- 2.25.0: a look is kept by its form (the AddOn's looks are
+            -- checked when drawn: an unknown one draws the proc's default);
+            -- a color only when the engine knows it.
+            local chosen = look[proc.key]
+            if type(chosen) == "string" and chosen:find("^[%w_]+$") then
+                clean.look[proc.key] = chosen
+            end
+            if type(color[proc.key]) == "string" and ARC_COLOR_BY_KEY[color[proc.key]] then
+                clean.color[proc.key] = color[proc.key]
             end
         end
     end
@@ -450,9 +537,18 @@ end
 
 -- One side's crescent, its ring center on the widget's center: the right
 -- arc's flat side is left of the center, the left (mirrored) arc's right of it.
-local function FitArc(region, frame, side)
-    region:SetSize(ARC_WIDTH, ARC_HEIGHT)
-    region:SetPoint(side.point, frame, "CENTER", side.sign * CENTER_INSET, 0)
+local function ArtSize(art)
+    if type(art) == "table" and art.width then
+        return art.width, art.height, art.inset
+    end
+    return ARC_WIDTH, ARC_HEIGHT, CENTER_INSET
+end
+
+local function FitArc(region, frame, side, art)
+    local width, height, inset = ArtSize(art)
+    region:ClearAllPoints()
+    region:SetSize(width, height)
+    region:SetPoint(side.point, frame, "CENTER", side.sign * inset, 0)
 end
 
 local function NoMouse(region)
@@ -467,7 +563,7 @@ end
 -- The engine shows the slot while the buff is up, drains its bar with the
 -- buff's time left, and hides it the moment the buff is used, also in
 -- combat, when AddOn code cannot read buffs.
-local function ArcInitializer(proc, frame, side, art)
+local function ArcInitializer(proc, frame, side, paint)
     return function(button)
         NoMouse(button)
         button:SetAllPoints(frame)
@@ -487,16 +583,12 @@ local function ArcInitializer(proc, frame, side, art)
             end
         end
         local track = holder:CreateTexture(nil, "BACKGROUND")
-        FitArc(track, frame, side)
-        track:SetTexture(art[side.key])
         track:SetVertexColor(0, 0, 0)
         track:SetAlpha(BACKGROUND_ALPHA)
         local bar = CreateFrame("StatusBar", nil, holder)
-        FitArc(bar, frame, side)
-        bar:SetStatusBarTexture(art[side.key])
         bar:SetOrientation("VERTICAL")
-        local color = ArtColor(proc, art)
-        bar:SetStatusBarColor(color[1], color[2], color[3])
+        -- The art, its size, and color (2.25.0: kept, so a new look re-skins them).
+        paint(track, bar, side)
         local direction = type(Enum) == "table" and type(Enum.StatusBarTimerDirection) == "table"
             and Enum.StatusBarTimerDirection.RemainingTime or nil
         button:SetDurationBar(bar, {direction = direction})
@@ -504,8 +596,8 @@ local function ArcInitializer(proc, frame, side, art)
 end
 
 -- spec: addon (folder), procs (list), store() and learned() (the AddOn's live
--- tables from SanitizeProcs and SanitizeProcIDs), optional title, point, and
--- art (the default for its procs; see Art above).
+-- tables from SanitizeProcs and SanitizeProcIDs), optional title, point,
+-- art (the default for its procs; see Art above), and looks (see Looks).
 -- Returns a handle, or nil when no proc matches the player's class (then no
 -- frame, no events). Call it at PLAYER_LOGIN, after the AddOn's settings load.
 function DyresToolkit.RegisterProcs(spec)
@@ -532,6 +624,7 @@ function DyresToolkit.RegisterProcs(spec)
     for _, proc in ipairs(list) do
         arts[proc.key] = ValidArt(proc.art, spec.addon) or specArt or DEFAULT_ART
     end
+    local looks = ValidLooks(spec.looks, spec.addon)
     -- One sound per proc for the family (Dyre, 2026-11-18: Nightfall in WTF,
     -- while Dyre's Buff Reminders has its own Nightfall chime): each proc
     -- here claims "proc:<key>" for this AddOn at PROC_OWNER_PRIORITY, so an
@@ -555,7 +648,7 @@ function DyresToolkit.RegisterProcs(spec)
     end
 
     local state = {known = {}, handles = {}, registered = {}, containers = {}, pending = false, deferred = false,
-        usable = {}, usableArcs = {}, playedAt = {}}
+        usable = {}, usableArcs = {}, playedAt = {}, painted = {}, skinPending = false}
     local hasUsable = false
     for _, proc in ipairs(list) do
         hasUsable = hasUsable or IsUsableProc(proc)
@@ -581,6 +674,75 @@ function DyresToolkit.RegisterProcs(spec)
 
     function handle.Enabled()
         return Store().enabled ~= false
+    end
+
+    -- The look a proc is drawn with (2.25.0): the player's, else the proc's
+    -- own, when the AddOn has it; else nil (its art).
+    local function LookOf(proc)
+        local chosen = Store().look
+        chosen = type(chosen) == "table" and chosen[proc.key]
+        return looks.byKey[chosen] or looks.byKey[proc.look]
+    end
+
+    -- A proc's art in use, and its color.
+    local function ArtFor(proc)
+        return LookOf(proc) or arts[proc.key]
+    end
+
+    local function ColorFor(proc, art)
+        local colors = Store().color
+        return ArtColor(proc, art, type(colors) == "table" and colors[proc.key] or nil)
+    end
+
+    local function PaintArc(proc, track, bar, side)
+        local art = ArtFor(proc)
+        local color = ColorFor(proc, art)
+        FitArc(track, state.frame, side, art)
+        FitArc(bar, state.frame, side, art)
+        track:SetTexture(art[side.key])
+        bar:SetStatusBarTexture(art[side.key])
+        bar:SetStatusBarColor(color[1], color[2], color[3])
+    end
+
+    -- Paints a new arc and keeps its parts (weak keys: a frame the engine
+    -- drops is forgotten), so Skin can paint them again.
+    local function Painter(proc)
+        return function(track, bar, side)
+            local parts = state.painted[proc.key]
+            if not parts then
+                parts = setmetatable({}, {__mode = "k"})
+                state.painted[proc.key] = parts
+            end
+            parts[bar] = {track = track, side = side}
+            PaintArc(proc, track, bar, side)
+        end
+    end
+
+    -- Each proc's arcs in its art and color now: the usable arcs (our own
+    -- frame) at once, the engine's arcs out of combat only.
+    local function Skin()
+        for _, proc in ipairs(list) do
+            local arcs = state.usableArcs[proc.key]
+            if arcs then
+                local art = ArtFor(proc)
+                local color = ColorFor(proc, art)
+                for key, texture in pairs(arcs) do
+                    FitArc(texture, state.frame, SIDE_BY_KEY[key], art)
+                    texture:SetTexture(art[key])
+                    texture:SetVertexColor(color[1], color[2], color[3])
+                end
+            end
+        end
+        if InCombatLockdown() then
+            state.skinPending = true
+            return
+        end
+        state.skinPending = false
+        for _, proc in ipairs(list) do
+            for bar, part in pairs(state.painted[proc.key] or {}) do
+                PaintArc(proc, part.track, bar, part.side)
+            end
+        end
     end
 
     -- Whether this AddOn owns the proc's kind (no Owners, or no owner at all:
@@ -668,7 +830,7 @@ function DyresToolkit.RegisterProcs(spec)
                         local container = NewContainer()
                         container:AddAuraSlot(proc.key, AURA_FILTER, {
                             candidateFilters = {includeSpellIDs = set},
-                            initializeFrame = ArcInitializer(proc, state.frame, side, arts[proc.key]),
+                            initializeFrame = ArcInitializer(proc, state.frame, side, Painter(proc)),
                         })
                         container:SetUnit("player")
                         container:UpdateAllAuras()
@@ -838,10 +1000,11 @@ function DyresToolkit.RegisterProcs(spec)
         sample = preview or sample
         state.frame:SetShown(any or preview ~= nil)
         local unlocked = not DyresToolkit.IsLocked()
-        local art = sample and arts[sample.key]
+        local art = sample and ArtFor(sample)
         for key, texture in pairs(state.samples) do
             if art then
-                local color = ArtColor(sample, art)
+                local color = ColorFor(sample, art)
+                FitArc(texture, state.frame, SIDE_BY_KEY[key], art)
                 texture:SetTexture(art[key])
                 texture:SetVertexColor(color[1], color[2], color[3])
             end
@@ -899,6 +1062,7 @@ function DyresToolkit.RegisterProcs(spec)
     -- After any setting change, a profile copy, or a new learned ID.
     function handle.Apply()
         BuildArcs()
+        Skin()
         ApplySounds()
         UpdateUsable()
         Refresh()
@@ -947,8 +1111,78 @@ function DyresToolkit.RegisterProcs(spec)
             return false, "unknown"
         end
         state.preview = found
+        state.settingsPreview = false
         Refresh()
         return true
+    end
+
+    -- A proc's arcs on screen while the settings are open (2.25.0: a new
+    -- look or color shows at once); gone when the settings close, or as
+    -- ShowSample's are. Returns as ShowSample.
+    function handle.PreviewLook(key)
+        local ok, why = handle.ShowSample(key)
+        if not ok then
+            return ok, why
+        end
+        state.settingsPreview = true
+        local panel = rawget(_G, "SettingsPanel")
+        if not state.panelHooked and type(panel) == "table" and type(panel.HookScript) == "function" then
+            state.panelHooked = true
+            panel:HookScript("OnHide", function()
+                if state.settingsPreview and state.preview then
+                    handle.ShowSample()
+                end
+            end)
+        end
+        return true
+    end
+
+    -- One look's arcs on screen (2.25.0; Dyre, 2026-12-06: "make dbr show
+    -- work even if I don't have a fire-proc spell"): as ShowSample, for a
+    -- look no proc of yours uses. A tinted look takes color ({r, g, b}),
+    -- else light blue. Returns true, or false and "combat" or "unknown".
+    function handle.ShowLook(key, color)
+        if InCombatLockdown() then
+            return false, "combat"
+        end
+        if not looks.byKey[key] then
+            return false, "unknown"
+        end
+        state.preview = {key = "look:" .. key, look = key,
+            color = type(color) == "table" and color or ARC_COLOR_BY_KEY.lightblue.color}
+        state.settingsPreview = false
+        Refresh()
+        return true
+    end
+
+    -- The AddOn's looks (2.25.0), in its order: {key, label, tint} each.
+    function handle.Looks()
+        local copy = {}
+        for index, look in ipairs(looks.list) do
+            copy[index] = {key = look.key, label = look.label, tint = look.tint}
+        end
+        return copy
+    end
+
+    -- The key of the look a proc is drawn with, or nil (its own art).
+    function handle.Look(key)
+        for _, proc in ipairs(list) do
+            if proc.key == key then
+                local look = LookOf(proc)
+                return look and look.key or nil
+            end
+        end
+        return nil
+    end
+
+    -- Whether a proc's art in use takes a color.
+    function handle.Tinted(key)
+        for _, proc in ipairs(list) do
+            if proc.key == key then
+                return ArtFor(proc).tint == true
+            end
+        end
+        return false
     end
 
     -- The key of the proc ShowSample shows, or nil.
@@ -1054,7 +1288,7 @@ function DyresToolkit.RegisterProcs(spec)
     state.samples = {}
     for _, side in ipairs(SIDES) do
         local texture = state.frame:CreateTexture(nil, "ARTWORK")
-        FitArc(texture, state.frame, side)
+        FitArc(texture, state.frame, side, DEFAULT_ART)
         texture:SetTexture(DEFAULT_ART[side.key])
         texture:Hide()
         state.samples[side.key] = texture
@@ -1062,11 +1296,11 @@ function DyresToolkit.RegisterProcs(spec)
     -- Each usable proc's arcs: full art in its own color, on our frame.
     for _, proc in ipairs(list) do
         if IsUsableProc(proc) then
-            local art, arcs = arts[proc.key], {}
-            local color = ArtColor(proc, art)
+            local art, arcs = ArtFor(proc), {}
+            local color = ColorFor(proc, art)
             for _, side in ipairs(SIDES) do
                 local texture = state.frame:CreateTexture(nil, "ARTWORK")
-                FitArc(texture, state.frame, side)
+                FitArc(texture, state.frame, side, art)
                 texture:SetTexture(art[side.key])
                 texture:SetVertexColor(color[1], color[2], color[3])
                 texture:Hide()
@@ -1075,6 +1309,19 @@ function DyresToolkit.RegisterProcs(spec)
             state.usableArcs[proc.key] = arcs
         end
     end
+    -- The widget holds both arcs of the largest art (2.25.0: arts may differ).
+    local widgetWidth, widgetHeight = 0, 0
+    local function Hold(art)
+        local width, height, inset = ArtSize(art)
+        widgetWidth = math.max(widgetWidth, 2 * (width - inset))
+        widgetHeight = math.max(widgetHeight, height)
+    end
+    for _, proc in ipairs(list) do
+        Hold(arts[proc.key])
+    end
+    for _, look in ipairs(looks.list) do
+        Hold(look)
+    end
     local point = type(spec.point) == "table" and spec.point or DEFAULT_PLACE
     state.widget = DyresToolkit.CreateWidget({
         addon = spec.addon,
@@ -1082,8 +1329,8 @@ function DyresToolkit.RegisterProcs(spec)
         title = type(spec.title) == "string" and spec.title or WIDGET_TITLE,
         frame = state.frame,
         store = spec.store(),
-        width = WIDGET_WIDTH,
-        height = ARC_HEIGHT,
+        width = widgetWidth,
+        height = widgetHeight,
         point = point,
         sizes = {scale = true},
         mouse = "unlocked",
@@ -1116,6 +1363,9 @@ function DyresToolkit.RegisterProcs(spec)
             if state.pending then
                 BuildArcs()
                 Refresh()
+            end
+            if state.skinPending then
+                Skin()
             end
             if state.deferred and not EncounterRestricted() then
                 ApplySounds()
@@ -1321,11 +1571,13 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
     local function NotLearned(proc)
         return handle.Known(proc.key) and "" or (" Greyed out: you have not learned " .. proc.label .. " yet.")
     end
-    local function Flag(proc, part, name, tooltip)
-        local text = function()
+    local function Tooltip(proc, tooltip)
+        return function()
             return tooltip .. NotLearned(proc) .. (type(handle.Owns) == "function" and OwnerNote(proc) or "")
         end
-        local setting = Settings.RegisterProxySetting(category, Variable(proc, part), Settings.VarType.Boolean,
+    end
+    local function FlagSetting(proc, part, name)
+        return Settings.RegisterProxySetting(category, Variable(proc, part), Settings.VarType.Boolean,
             name, Defaults(proc, part),
             function()
                 local values = Store()[part]
@@ -1337,7 +1589,99 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
                 store[part][proc.key] = value == true
                 handle.Apply()
             end)
-        return Greyed(Settings.CreateCheckbox(category, setting, text), proc)
+    end
+    local function Flag(proc, part, name, tooltip)
+        return Greyed(Settings.CreateCheckbox(category, FlagSetting(proc, part, name), Tooltip(proc, tooltip)), proc)
+    end
+    -- 2.25.0 (Dyre, 2026-12-06: "Yes, send both", from the Lead: one row per
+    -- proc sound): the sound switch and its sound on one row, Blizzard's
+    -- checkbox-and-dropdown control with Dyre's Sounds' nested menu
+    -- (SetupCheckboxMenu), as Dyre's Buff Reminders' chimes; else two rows,
+    -- the sound under its switch. Same variables and saved keys either way.
+    local function OneRow(library)
+        return type(CreateSettingsCheckboxDropdownInitializer) == "function" and type(layout) == "table"
+            and type(layout.AddInitializer) == "function" and type(library) == "table"
+            and type(library.SetupCheckboxMenu) == "function"
+    end
+    -- 2.25.0: a Look menu and a Color menu under each arc switch, when the
+    -- AddOn has two or more looks. Color is greyed while the look keeps its
+    -- own colors. A change shows the proc's arcs while the settings are open.
+    local lookList = type(handle.Looks) == "function" and handle.Looks() or {}
+    local canMenu = type(Settings.CreateControlTextContainer) == "function"
+    local function LookRows(proc, arcRow)
+        if #lookList < 2 or not canMenu then
+            return nil, nil
+        end
+        local function Changed()
+            handle.Apply()
+            if type(handle.PreviewLook) == "function" then
+                handle.PreviewLook(proc.key)
+            end
+        end
+        local function Under(row)
+            if type(row) == "table" and type(row.SetParentInitializer) == "function" then
+                row:SetParentInitializer(arcRow, function()
+                    local values = Store().arc
+                    return type(values) == "table" and values[proc.key] == true
+                end)
+            end
+            return row
+        end
+        local lookVariable = Variable(proc, "look")
+        local lookSetting = Settings.RegisterProxySetting(category, lookVariable,
+            Settings.VarType.String or "string", "Look", handle.Look(proc.key) or lookList[1].key,
+            function()
+                return handle.Look(proc.key) or lookList[1].key
+            end,
+            function(value)
+                local store = Store()
+                store.look = type(store.look) == "table" and store.look or {}
+                store.look[proc.key] = type(value) == "string" and value:find("^[%w_]+$") and value or nil
+                Changed()
+            end)
+        local function LookChoices()
+            local container = Settings.CreateControlTextContainer()
+            for _, look in ipairs(lookList) do
+                container:Add(look.key, look.label)
+            end
+            return container:GetData()
+        end
+        local look = Under(Greyed(Settings.CreateDropdown(category, lookSetting, LookChoices,
+            "How " .. proc.label .. "'s arcs look."), proc))
+        local colorSetting = Settings.RegisterProxySetting(category, Variable(proc, "color"),
+            Settings.VarType.String or "string", "Color", OWN_COLOR,
+            function()
+                local colors = Store().color
+                return type(colors) == "table" and colors[proc.key] or OWN_COLOR
+            end,
+            function(value)
+                local store = Store()
+                store.color = type(store.color) == "table" and store.color or {}
+                store.color[proc.key] = ARC_COLOR_BY_KEY[value] and value or nil
+                Changed()
+            end)
+        local function ColorChoices()
+            local container = Settings.CreateControlTextContainer()
+            container:Add(OWN_COLOR, "Its own color")
+            for _, entry in ipairs(DyresToolkit.PROC_ARC_COLORS) do
+                container:Add(entry.key, entry.label)
+            end
+            return container:GetData()
+        end
+        local function ColorTooltip()
+            if handle.Tinted(proc.key) then
+                return "The color of " .. proc.label .. "'s arcs."
+            end
+            return "The color of " .. proc.label .. "'s arcs. Greyed out: this look keeps its own colors."
+        end
+        local color = Under(Greyed(Settings.CreateDropdown(category, colorSetting, ColorChoices, ColorTooltip), proc))
+        DyresToolkit.WatchSettings(color, {lookVariable})
+        if type(color) == "table" and type(color.AddModifyPredicate) == "function" then
+            color:AddModifyPredicate(function()
+                return handle.Tinted(proc.key)
+            end)
+        end
+        return look, color
     end
     for _, proc in ipairs(list) do
         local extra = type(proc.tooltip) == "string" and proc.tooltip ~= "" and (" " .. proc.tooltip) or ""
@@ -1349,54 +1693,62 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
             local library = SoundLibrary()
             return library and library.Choices(filter)() or {}
         end
-        local arc, sound
+        local arc, sound, pending
         local silent = usable and not (type(handle.UsableSounds) == "function" and handle.UsableSounds())
         if silent then
             -- A usable proc without usableSounds: the arc switch only.
-            rows[proc.key] = {arc = Flag(proc, "arc", proc.label .. " arc",
-                "An arc on each side of you while " .. proc.label .. " can be used." .. extra)}
-        elseif usable then
-            arc = Flag(proc, "arc", proc.label .. " arc",
+            local only = Flag(proc, "arc", proc.label .. " arc",
                 "An arc on each side of you while " .. proc.label .. " can be used." .. extra)
-            sound = Flag(proc, "sound", proc.label .. " sound",
-                "Plays a sound when " .. proc.label .. " can be used." .. extra)
+            local look, color = LookRows(proc, only)
+            rows[proc.key] = {arc = only, look = look, color = color}
         else
+            local when = usable and " can be used." or " procs."
             arc = Flag(proc, "arc", proc.label .. " arc",
-                "An arc on each side of you while " .. proc.label .. " is up." .. extra)
-            sound = Flag(proc, "sound", proc.label .. " sound",
-                "Plays a sound when " .. proc.label .. " procs." .. extra)
-        end
-        if not silent then
-        local choice = Settings.RegisterProxySetting(category, Variable(proc, "sound_choice"),
-            Settings.VarType.String or "string", "Sound", proc.sound or DyresToolkit.DEFAULT_PROC_SOUND,
-            function()
-                local sounds = Store().sounds
-                return type(sounds) == "table" and sounds[proc.key] or proc.sound
-            end,
-            function(value)
-                local store = Store()
-                store.sounds = type(store.sounds) == "table" and store.sounds or {}
-                if usable then
-                    store.sounds[proc.key] = DyresToolkit.SanitizeUsableProcSound(value, proc.sound)
-                else
-                    store.sounds[proc.key] = DyresToolkit.SanitizeProcSound(value, proc.sound)
+                "An arc on each side of you while " .. proc.label .. (usable and " can be used." or " is up.") .. extra)
+            pending = {LookRows(proc, arc)}
+            local soundSetting = FlagSetting(proc, "sound", proc.label .. " sound")
+            local soundTooltip = Tooltip(proc, "Plays a sound when " .. proc.label .. when .. extra)
+            local choice = Settings.RegisterProxySetting(category, Variable(proc, "sound_choice"),
+                Settings.VarType.String or "string", "Sound", proc.sound or DyresToolkit.DEFAULT_PROC_SOUND,
+                function()
+                    local sounds = Store().sounds
+                    return type(sounds) == "table" and sounds[proc.key] or proc.sound
+                end,
+                function(value)
+                    local store = Store()
+                    store.sounds = type(store.sounds) == "table" and store.sounds or {}
+                    if usable then
+                        store.sounds[proc.key] = DyresToolkit.SanitizeUsableProcSound(value, proc.sound)
+                    else
+                        store.sounds[proc.key] = DyresToolkit.SanitizeProcSound(value, proc.sound)
+                    end
+                    handle.Apply()
+                    handle.Preview(proc.key)
+                end)
+            local choiceTooltip = "The sound to play when " .. proc.label .. when .. extra
+            local library = SoundLibrary()
+            local dropdown
+            if OneRow(library) then
+                sound = CreateSettingsCheckboxDropdownInitializer(soundSetting, proc.label .. " sound", soundTooltip,
+                    choice, Choices, "Sound", choiceTooltip)
+                layout:AddInitializer(sound)
+                library.SetupCheckboxMenu(sound, filter)
+                Greyed(sound, proc)
+                dropdown = sound
+            else
+                sound = Greyed(Settings.CreateCheckbox(category, soundSetting, soundTooltip), proc)
+                dropdown = Greyed(Settings.CreateDropdown(category, choice, Choices, choiceTooltip), proc)
+                if library then
+                    library.SetupMenu(dropdown, filter)
                 end
-                handle.Apply()
-                handle.Preview(proc.key)
-            end)
-        local dropdown = Greyed(Settings.CreateDropdown(category, choice, Choices,
-            "The sound to play when " .. proc.label .. (usable and " can be used." or " procs.") .. extra), proc)
-        local library = SoundLibrary()
-        if library then
-            library.SetupMenu(dropdown, filter)
-        end
-        if type(dropdown) == "table" and type(dropdown.SetParentInitializer) == "function" then
-            dropdown:SetParentInitializer(sound, function()
-                local values = Store().sound
-                return type(values) == "table" and values[proc.key] == true
-            end)
-        end
-        rows[proc.key] = {arc = arc, sound = sound, choice = dropdown}
+                if type(dropdown) == "table" and type(dropdown.SetParentInitializer) == "function" then
+                    dropdown:SetParentInitializer(sound, function()
+                        local values = Store().sound
+                        return type(values) == "table" and values[proc.key] == true
+                    end)
+                end
+            end
+            rows[proc.key] = {arc = arc, look = pending[1], color = pending[2], sound = sound, choice = dropdown}
         end
     end
     local widget = handle.Widget()

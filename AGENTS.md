@@ -1075,6 +1075,19 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   picked by mob out of combat. The "last" mode (recast the last curse) is
   unchanged (Dyre: "keep the re-apply in the trackers once a choice is
   made"). `SmartCurseMacro(names, pick, unit)`.
+  The keys again (unreleased, 2.25.0, `SMART_CURSE_FIXED` 2; Dyre,
+  2026-12-06, after humanoids ran and pulled more packs in a dungeon: "make
+  shift: recklessness - this is to stop runners from pulling more packs,
+  ctrl: tongues , ctrl+shift: weakness; nomod elements"): no modifier
+  unchanged, `[mod:ctrl,mod:shift]` Weakness (first: `[mod:ctrl]` and
+  `[mod:shift]` are also true while both are held), `[mod:ctrl]` Tongues,
+  `[mod:shift]` Recklessness, each only when known and not the no-modifier
+  curse. The comma form (AND) is used, not `mod:ctrlshift`. Exhaustion
+  stays out. The marker letters are unchanged (no R), so a T now says
+  Ctrl-click and a W Ctrl+Shift-click (plain click without Elements). All four English
+  names with `#showtooltip` are 143 bytes; a long translation could pass
+  255 (not checked). Owners' help texts check `SMART_CURSE_FIXED >= 2`.
+  Not checked in client yet.
   `store.curseMode` "smart" makes the pinned Curse slot cast it ("last", the
   default, keeps the last-used recast); the marker (T, E, W on the icon's
   corner) reads the mob at any time, in smart mode, unless

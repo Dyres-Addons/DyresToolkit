@@ -4,6 +4,15 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.25.0
+### Features
+- Proc arcs can have more than one look. Dyre's Buff Reminders uses this for its new Fire, Frost, and Shadow arcs: each proc gets a Look setting, and a Color setting for looks that take a color.
+- Each proc's sound switch and its sound now share one row in the settings.
+- An AddOn's proc arcs can have their own size, so Dyre's Buff Reminders' arcs are taller.
+
+### Other changes
+- Last night, I was in a dungeon and casting Recklessness was cumbersome, so I made it easier. The smart curse now gives every curse its own key: a plain click still casts Curse of the Elements, Ctrl casts Tongues, Shift casts Recklessness, and Ctrl+Shift casts Weakness. It's the same on the Curse slot, the "! Curse" macro, and the Smart curse key, so runners stop pulling the next pack. The letter on the Curse slot still shows the best curse for the mob, so a T now means Ctrl-click and a W means Ctrl+Shift-click.
+
 ## 2.24.1
 ### Features
 - Dyre's AddOns can now show a proc's arcs on screen on request, so you can see what one looks like or take a screenshot of it. Dyre's Buff Reminders uses this for its new /dbr show command.

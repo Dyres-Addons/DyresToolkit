@@ -5217,29 +5217,33 @@ local function curseButton(tracker, key)
     end
 end
 
-test("the smart curse macro: Elements, Ctrl Weakness, Shift Tongues; only known curses", function()
-    -- apancy on CurseForge (2026-12-04) expected Elements; Dyre: "nomod:
-    -- elements, ctrl: weakness, shift: tounges", no Recklessness, "Fixed
-    -- everywhere".
+test("the smart curse macro: Elements, Ctrl+Shift Weakness, Ctrl Tongues, Shift Recklessness", function()
+    -- apancy on CurseForge (2026-12-04) expected Elements; Dyre, 2026-12-06:
+    -- "make shift: recklessness - this is to stop runners from pulling more
+    -- packs, ctrl: tongues , ctrl+shift: weakness; nomod elements".
     local state = fixture()
     curseWorld(state, {target = mob("Creature-1", "Shaman", {power = 0, mana = 500})})
     local toolkit = state.toolkit
-    equal(toolkit.SMART_CURSE_FIXED, 1)
+    equal(toolkit.SMART_CURSE_FIXED, 2)
     local all = {weakness = "Curse of Weakness", tongues = "Curse of Tongues", elements = "Curse of the Elements",
         recklessness = "Curse of Recklessness"}
     equal(toolkit.SmartCurseDefault(all), "Curse of the Elements")
-    equal(toolkit.SmartCurseMacro(all, nil),
-        "/use [mod:shift] Curse of Tongues; [mod:ctrl] Curse of Weakness; Curse of the Elements",
-        "all three: no Recklessness")
-    equal(toolkit.SmartCurseMacro(all, "Curse of the Elements", "focus"),
-        "/use [@focus,exists,harm,nodead,mod:shift] Curse of Tongues; [@focus,exists,harm,nodead,mod:ctrl] "
-        .. "Curse of Weakness; [@focus,exists,harm,nodead] Curse of the Elements")
+    local body = toolkit.SmartCurseMacro(all, nil)
+    equal(body, "/use [mod:ctrl,mod:shift] Curse of Weakness; [mod:ctrl] Curse of Tongues; [mod:shift] Curse of "
+        .. "Recklessness; Curse of the Elements", "all four; Ctrl+Shift first")
+    equal(#("#showtooltip\n" .. body) <= 255, true, "the macro fits: " .. #body)
+    local focus = toolkit.SmartCurseMacro(all, "Curse of the Elements", "focus")
+    equal(focus, "/use [@focus,exists,harm,nodead,mod:ctrl,mod:shift] Curse of Weakness; "
+        .. "[@focus,exists,harm,nodead,mod:ctrl] Curse of Tongues; [@focus,exists,harm,nodead,mod:shift] "
+        .. "Curse of Recklessness; [@focus,exists,harm,nodead] Curse of the Elements")
     local two = {weakness = "Curse of Weakness", elements = "Curse of the Elements"}
-    equal(toolkit.SmartCurseMacro(two), "/use [mod:ctrl] Curse of Weakness; Curse of the Elements",
+    equal(toolkit.SmartCurseMacro(two), "/use [mod:ctrl,mod:shift] Curse of Weakness; Curse of the Elements",
         "Weakness and Elements")
     equal(toolkit.SmartCurseMacro({weakness = "Curse of Weakness"}), "/use Curse of Weakness", "Weakness alone")
     equal(toolkit.SmartCurseMacro({weakness = "Curse of Weakness", tongues = "Curse of Tongues"}),
-        "/use [mod:shift] Curse of Tongues; Curse of Weakness", "no Elements yet: Weakness, Shift Tongues")
+        "/use [mod:ctrl] Curse of Tongues; Curse of Weakness", "no Elements yet: Weakness, Ctrl Tongues")
+    equal(toolkit.SmartCurseMacro({weakness = "Curse of Weakness", recklessness = "Curse of Recklessness"}),
+        "/use [mod:shift] Curse of Recklessness; Curse of Weakness", "Weakness and Recklessness")
     equal(toolkit.SmartCurseMacro({tongues = "Curse of Tongues"}), nil, "nothing without Weakness")
     equal(toolkit.SmartCurseDefault({tongues = "Curse of Tongues"}), nil)
     -- The marker's pick still reads the mob.
@@ -5264,14 +5268,14 @@ test("smart mode: the pinned Curse slot casts the fixed map; the marker reads th
     local button = curseButton(tracker, "target")
     assert(button, "a marker on the Curse slot")
     contains(button.attributes.macrotext1, "[@target,harm,nodead] Curse of the Elements", "Elements, also on a caster")
-    contains(button.attributes.macrotext1, "[@target,harm,nodead,mod:shift] Curse of Tongues")
-    contains(button.attributes.macrotext1, "[@target,harm,nodead,mod:ctrl] Curse of Weakness")
-    equal(button.attributes.macrotext1:find("Recklessness", 1, true), nil, "no Recklessness")
+    contains(button.attributes.macrotext1, "[@target,harm,nodead,mod:ctrl,mod:shift] Curse of Weakness")
+    contains(button.attributes.macrotext1, "[@target,harm,nodead,mod:ctrl] Curse of Tongues")
+    contains(button.attributes.macrotext1, "[@target,harm,nodead,mod:shift] Curse of Recklessness")
     equal(button.mark.text, "T", "the marker says Tongues for a caster")
     local key = state.named.WarlockToolsForeverSmartCurse
     equal(key.shown, false, "the keybind's button never shows")
-    equal(key.attributes.macrotext1, "#showtooltip\n/use [mod:shift] Curse of Tongues; [mod:ctrl] Curse of "
-        .. "Weakness; Curse of the Elements")
+    equal(key.attributes.macrotext1, "#showtooltip\n/use [mod:ctrl,mod:shift] Curse of Weakness; [mod:ctrl] "
+        .. "Curse of Tongues; [mod:shift] Curse of Recklessness; Curse of the Elements")
     equal(bodies[#bodies], key.attributes.macrotext1, "the owner gets the macro body")
     equal(tracker:SmartCurseBody(), key.attributes.macrotext1)
     -- A new mob, in combat or not: the marker follows, the clicks and the macro stay.
@@ -6078,6 +6082,15 @@ local function procWorld(state, options)
         return object
     end
     env.Settings.VarType.String = "string"
+    env.Settings.CreateControlTextContainer = function()
+        local container = {data = {}}
+        function container:Add(value, label) self.data[#self.data + 1] = {value = value, label = label} end
+        function container:GetData() return self.data end
+        return container
+    end
+    state.SettingsPanel = {hooked = {}}
+    function state.SettingsPanel:HookScript(script, callback) self.hooked[script] = callback end
+    env.SettingsPanel = state.SettingsPanel
     env.Settings.CreateCheckbox = function(category, setting, tooltip) return initializer(category, setting, tooltip) end
     env.Settings.CreateSlider = function(category, setting, _, tooltip) return initializer(category, setting, tooltip) end
     env.Settings.CreateDropdown = function(category, setting, options, tooltip)
@@ -6298,7 +6311,7 @@ test("proc cues 2.12.0: the AddOn that owns a kind draws and plays it; a later, 
     local env = procWorld(state, {talents = {[PROC_TALENT] = true}})
     family(env, {DyresShieldsUp = "DyresToolkit", DyresBuffReminders = "DyresToolkit"})
     local toolkit = state.toolkit
-    equal(toolkit.PROC_ENGINE_VERSION, 2)
+    equal(toolkit.PROC_ENGINE_VERSION, 3)
     local old, _, oldRows = procAddon(state)
     equal(#procSounds(state, PROC_BUFF), 1, "DSU alone: its sound")
     equal(old.Container("missilebarrage", "right").shown ~= false, true, "and its arcs")
@@ -7060,6 +7073,223 @@ test("proc cues: ShowSample shows one proc's arcs while locked, until cleared or
     ok, why = handle.ShowSample("missilebarrage")
     equal(ok, false)
     equal(why, "combat")
+end)
+
+-- 2.25.0 (Dyre, 2026-12-06, after invalidcommand on CurseForge: Clearcasting
+-- and Missile Barrage looked the same): looks per proc, and a color for a
+-- tinted look.
+local function lookProcs()
+    local procs = mageProcs()
+    procs[1].look = "fire"
+    return procs
+end
+local LOOKS = {
+    {key = "arcane", label = "Arcane", right = OWN_ART .. "Arcane", left = OWN_ART .. "ArcaneLeft"},
+    {key = "fire", label = "Fire", right = OWN_ART .. "Fire", left = OWN_ART .. "FireLeft", tint = false},
+    {key = "bad", label = "Bad", right = "Interface\\AddOns\\Other\\X", left = OWN_ART .. "XLeft"},
+    {key = "frost", label = "Frost", right = OWN_ART .. "Frost", left = OWN_ART .. "FrostLeft", tint = false},
+}
+
+local function lookAddon(state, saved)
+    local toolkit = state.toolkit
+    local procs = lookProcs()
+    local db = {procs = toolkit.SanitizeProcs(saved, procs), procIDs = toolkit.SanitizeProcIDs(nil, procs)}
+    local handle = toolkit.RegisterProcs({addon = "DyresShieldsUp", procs = procs, looks = LOOKS,
+        art = {right = OWN_ART .. "Arcane", left = OWN_ART .. "ArcaneLeft"},
+        store = function() return db.procs end, learned = function() return db.procIDs end})
+    local category, layout = {name = "Shields Up", initializers = {}}, {rows = {}}
+    function layout:AddInitializer(object) self.rows[#self.rows + 1] = object end
+    return handle, db, toolkit.AddProcSettings(category, layout, handle)
+end
+
+test("proc cues 2.25.0: a proc draws its look; the player's look and color re-skin its arcs", function()
+    local state = fixture()
+    procWorld(state, {talents = {[PROC_TALENT] = true}})
+    local handle, db, rows = lookAddon(state)
+    equal(state.toolkit.PROC_ENGINE_VERSION, 3)
+    local function bar(side)
+        return handle.Container("missilebarrage", side).slots[1].button.bar
+    end
+    local function rgb(object)
+        local color = object.calls.SetStatusBarColor
+        return table.concat({color[1], color[2], color[3]}, ",")
+    end
+    equal(bar("right").calls.SetStatusBarTexture[1], OWN_ART .. "Fire", "the proc's look")
+    equal(bar("left").calls.SetStatusBarTexture[1], OWN_ART .. "FireLeft")
+    equal(rgb(bar("right")), "1,1,1", "fire keeps its own colors")
+    local keys = {}
+    for _, look in ipairs(handle.Looks()) do
+        keys[#keys + 1] = look.key
+    end
+    equal(table.concat(keys, ","), "arcane,fire,frost", "a look outside the AddOn's folder is dropped")
+    local look, color = rows.missilebarrage.look, rows.missilebarrage.color
+    equal(look.setting.variable, PROC_VARIABLE .. "LOOK")
+    equal(color.setting.variable, PROC_VARIABLE .. "COLOR")
+    equal(look.parent, rows.missilebarrage.arc, "under the arc switch")
+    equal(color.parent, rows.missilebarrage.arc)
+    equal(look.options()[2].label, "Fire")
+    equal(color.options()[1].value, "default")
+    equal(color.options()[1].label, "Its own color")
+    equal(look.setting.get(), "fire")
+    equal(color.modify(), false, "fire takes no color: greyed")
+    contains(color.tooltip(), "keeps its own colors")
+    -- The player picks Arcane: tinted in the proc's color, at once, and shown.
+    look.setting.set("arcane")
+    equal(db.procs.look.missilebarrage, "arcane")
+    equal(bar("right").calls.SetStatusBarTexture[1], OWN_ART .. "Arcane")
+    equal(bar("left").calls.SetStatusBarTexture[1], OWN_ART .. "ArcaneLeft")
+    equal(rgb(bar("right")), "1,0.35,0.85", "the proc's color")
+    equal(state.containersMade, 2, "re-skinned, not rebuilt")
+    equal(color.modify(), true)
+    equal(handle.Sample(), "missilebarrage", "shown while the settings are open")
+    color.setting.set("red")
+    equal(db.procs.color.missilebarrage, "red")
+    equal(rgb(bar("left")), "1,0.3,0.25")
+    color.setting.set("default")
+    equal(db.procs.color.missilebarrage, nil, "its own color: nothing saved")
+    equal(rgb(bar("left")), "1,0.35,0.85")
+    -- The settings close: the preview goes.
+    state.SettingsPanel.hooked.OnHide()
+    equal(handle.Sample(), nil)
+    -- In combat the engine's arcs wait; nothing touches them until it ends.
+    state.combat = true
+    db.procs.look.missilebarrage = "frost"
+    handle.Apply()
+    equal(bar("right").calls.SetStatusBarTexture[1], OWN_ART .. "Arcane", "in combat: not yet")
+    state.combat = false
+    emit(state, "PLAYER_REGEN_ENABLED")
+    equal(bar("right").calls.SetStatusBarTexture[1], OWN_ART .. "Frost", "after combat")
+end)
+
+-- 2.25.0 (Dyre, 2026-12-06: "Yes, send both", from the Lead): the sound
+-- switch and its sound on one row, as Dyre's Buff Reminders' chimes.
+test("proc cues 2.25.0: the sound switch and its sound share one row; same variables and keys", function()
+    local state = fixture()
+    local env = procWorld(state, {talents = {[PROC_TALENT] = true}})
+    local library = env.DyresSounds.RequireContract(1)
+    function library.SetupCheckboxMenu(row, filter) row.checkboxMenu = filter end
+    env.CreateSettingsCheckboxDropdownInitializer = function(setting, label, tooltip, dropdownSetting, options,
+            dropdownLabel, dropdownTooltip)
+        local row = {setting = setting, label = label, tooltip = tooltip, options = options,
+            data = {dropdownSetting = dropdownSetting, dropDownLabel = dropdownLabel, dropDownTooltip = dropdownTooltip}}
+        function row:AddModifyPredicate(predicate) self.modify = predicate end
+        function row:AddEvaluateStateCVar() end
+        return row
+    end
+    local handle, db, rows, layout = procAddon(state)
+    local row = rows.missilebarrage.sound
+    equal(rows.missilebarrage.choice, row, "one row")
+    equal(row.label, "Missile Barrage sound")
+    equal(row.setting.variable, PROC_VARIABLE .. "SOUND")
+    equal(row.data.dropdownSetting.variable, PROC_VARIABLE .. "SOUND_CHOICE")
+    equal(row.data.dropDownLabel, "Sound")
+    equal(row.checkboxMenu, "aura", "Dyre's Sounds' aura sounds, nested")
+    contains(row.tooltip(), "Plays a sound when Missile Barrage procs.")
+    local added = false
+    for _, object in ipairs(layout.rows) do
+        added = added or object == row
+    end
+    equal(added, true, "on the page")
+    equal(row.modify(), true, "live while known, owned, and on")
+    db.procs.enabled = false
+    equal(row.modify(), false, "greyed with the master switch")
+    db.procs.enabled = true
+    row.data.dropdownSetting.set("alertselect")
+    equal(db.procs.sounds.missilebarrage, "alertselect", "the same saved key")
+    row.setting.set(false)
+    equal(db.procs.sound.missilebarrage, false)
+    equal(handle.Known("missilebarrage"), true)
+end)
+
+test("proc cues 2.25.0: ShowLook shows a look no proc of yours uses, until cleared or combat", function()
+    local state = fixture()
+    procWorld(state, {talents = {[PROC_TALENT] = true}})
+    local handle = lookAddon(state)
+    local samples = {}
+    for _, texture in ipairs(handle.Frame().textures) do
+        samples[#samples + 1] = texture
+    end
+    equal(handle.ShowLook("frost"), true)
+    equal(handle.Sample(), "look:frost")
+    local paths = {}
+    for _, texture in ipairs(samples) do
+        if texture.shown then
+            paths[#paths + 1] = texture.texture
+            equal(table.concat(texture.color, ","), "1,1,1", "frost keeps its own colors")
+        end
+    end
+    table.sort(paths)
+    equal(table.concat(paths, " "), OWN_ART .. "Frost " .. OWN_ART .. "FrostLeft")
+    equal(handle.ShowLook("arcane"), true)
+    for _, texture in ipairs(samples) do
+        if texture.shown then
+            equal(table.concat(texture.color, ","), "0.62,0.8,1", "a tinted look: light blue")
+        end
+    end
+    local ok, why = handle.ShowLook("bad")
+    equal(ok, false)
+    equal(why, "unknown", "a look that did not pass")
+    emit(state, "PLAYER_REGEN_DISABLED")
+    equal(handle.Sample(), nil, "a fight ends it")
+    state.combat = true
+    ok, why = handle.ShowLook("fire")
+    equal(why, "combat")
+end)
+
+-- 2.25.0 (Dyre, 2026-12-06: "50% taller, 10% wider", with more pixels).
+test("proc cues 2.25.0: art with its own size fits its region and the widget; a bad size gets the default", function()
+    local state = fixture()
+    procWorld(state, {talents = {[PROC_TALENT] = true}})
+    local procs = mageProcs()
+    procs[1].look = "tall"
+    local looks = {
+        {key = "plain", label = "Plain", right = OWN_ART .. "Plain", left = OWN_ART .. "PlainLeft"},
+        {key = "tall", label = "Tall", right = OWN_ART .. "Tall", left = OWN_ART .. "TallLeft",
+            width = 193, height = 386, inset = 12},
+        {key = "bad", label = "Bad", right = OWN_ART .. "Bad", left = OWN_ART .. "BadLeft",
+            width = 193, height = 386, inset = 120},
+    }
+    local db = {procs = state.toolkit.SanitizeProcs(nil, procs), procIDs = state.toolkit.SanitizeProcIDs(nil, procs)}
+    local handle = state.toolkit.RegisterProcs({addon = "DyresShieldsUp", procs = procs, looks = looks,
+        store = function() return db.procs end, learned = function() return db.procIDs end})
+    local right = handle.Container("missilebarrage", "right").slots[1].button.bar
+    local left = handle.Container("missilebarrage", "left").slots[1].button.bar
+    equal(right.width, 193)
+    equal(right.height, 386)
+    equal(right.point[1], "LEFT")
+    equal(right.point[4], -12, "the ring center on the widget's center")
+    equal(left.point[4], 12)
+    equal(handle.Frame().dyre.contentWidth, 2 * (193 - 12), "the widget holds the largest art")
+    equal(handle.Frame().dyre.contentHeight, 386)
+    -- Another look re-fits the arcs it re-skins.
+    db.procs.look = {missilebarrage = "plain"}
+    handle.Apply()
+    equal(right.height < 386, true, "the default size again")
+    db.procs.look.missilebarrage = "bad"
+    handle.Apply()
+    equal(right.height < 386, true, "an inset past half the width: the default size")
+end)
+
+test("proc cues 2.25.0: looks and colors are repaired; an unknown look draws the proc's own", function()
+    local toolkitState = fixture()
+    procWorld(toolkitState, {talents = {[PROC_TALENT] = true}})
+    local clean = toolkitState.toolkit.SanitizeProcs({look = {missilebarrage = "no such/look"},
+        color = {missilebarrage = "chartreuse"}}, lookProcs())
+    equal(clean.look.missilebarrage, nil)
+    equal(clean.color.missilebarrage, nil)
+    clean = toolkitState.toolkit.SanitizeProcs({look = {missilebarrage = "gone"}, color = {missilebarrage = "teal"}},
+        lookProcs())
+    equal(clean.look.missilebarrage, "gone", "kept by its form")
+    equal(clean.color.missilebarrage, "teal")
+    local handle = lookAddon(toolkitState, clean)
+    equal(handle.Look("missilebarrage"), "fire", "a look the AddOn lacks: the proc's own")
+    equal(handle.Tinted("missilebarrage"), false)
+    -- Without looks: no Look or Color rows, as before.
+    local plain = fixture()
+    procWorld(plain, {talents = {[PROC_TALENT] = true}})
+    local _, _, rows = procAddon(plain)
+    equal(rows.missilebarrage.look, nil)
+    equal(rows.missilebarrage.color, nil)
 end)
 
 test("proc cues: events only, no polling, and no combat log", function()
