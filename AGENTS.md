@@ -410,9 +410,19 @@ stays 2, so a dependent checks that the functions it uses exist.
   redraws on its events, and once more on the next frame after
   NAME_PLATE_UNIT_ADDED. Textures/Stripes.tga is a byte copy of WTF
   1.4.0's (Dyre's art, its scripts/make_stripes.py). The look keeps WTF
-  1.4.0's numbers (lighten within 0.15, outline 40% lighter and +30%
-  alpha, levels +1/+0, badge +12, sizes 14/11/10, UI scale); its tests are
-  ported.
+  1.4.0's numbers (outline 40% lighter and +30% alpha, levels +1/+0, badge
+  +12, sizes 14/11/10, UI scale); its tests are ported. The block on a bar
+  of a close color (2.25.2; Dyre, 2026-12-08: "The two purple textures
+  (dies overlay on our health bar) is almost invisible", the default purple
+  on DDT's lavender Target row, 0.43 apart): within `CLOSE_COLOR` 0.6
+  (red + green + blue apart; WTF's rule was 0.15, lighten only), the block
+  is 55% darker on a light bar (Rec. 709 luminance above 0.4) and 50%
+  lighter on a dark one. A secret bar color is never compared. The first
+  build read the row's color from the bar and did nothing in Dyre's client
+  (the bar likely answers with secrets in combat once it took a secret
+  health), so the owner passes it: `SetBarColorHint(bar, r, g, b)` (weak
+  keys; non-numbers clear it), used before `GetStatusBarColor`;
+  DotTracker's ColorPanel calls it. Not checked in client.
 - DIES side (Dyre's screenshot, 2026-10-30, "DIESJuk'taz ]": Threat Plates'
   target-of-target text "[ name ]", 30 px right of the bar, on in his Era
   profile). A side is taken when the adapter says so (`busy`, from each
@@ -1112,6 +1122,30 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   (`Refresh` sets it from `store.enabled ~= false and #SLOTS > 0`), so
   nothing draws, also while unlocked. `CreateDotTracker` still refuses an
   empty list: an owner makes the tracker once it has slots.
+- Unlocked panels show (unreleased, 2.25.2; Dyre, 2026-12-08: "when the
+  user sets opacity to zero and borders to zero on the DoT trackers, they
+  are essentially invisible in unlocked mode"; built by the DDT session):
+  `TRACKER_UNLOCKED_SHOWN` 1. While unlocked, each section frame and its
+  rows' bars draw at full opacity (`SectionAlpha`; panelOpacity is not
+  read), and each section has a gold mover (`tracker.movers[key]`:
+  Widgets.lua's inset, edge, and gold, a 0.35 black fill, at the section's
+  frame level, no mouse) with the label on it. The frame and outline
+  settings are not changed. `Refresh` sees the lock change
+  (`tracker.shownUnlocked`) and calls ApplyPanelOpacity (at once) and
+  BuildRows (out of combat). Owners need not check the flag. Not checked
+  in client.
+- DIES on a Compact row (unreleased, 2.25.2; Dyre's screenshot,
+  2026-12-08: the row read "S DIES 49% | 282", DIES over the name; Dyre:
+  "Ok, let's try it"): the Compact row has no room between the name and
+  its health texts, so `RowDiesPlace` puts DIES outside the row, at the
+  health bar's outer end, for a readable and a secret health alike: left
+  of the bar (past HEALTH_INSET, or PADDING with the name above or below),
+  or right of it with the name on the right. When that side of the row is
+  within `DIES_ROOM` (60) of the screen's edge, it goes on the row's other
+  side (`RowScreenEdges`: the section's anchor only, CENTER on UIParent's
+  bottom left, with the effective scale; never GetCenter or GetLeft; any
+  other anchor gives no flip). A Compact row's health number stays while
+  DIES shows. The Bars look is unchanged. Not checked in client.
 - Hide empty slots (unreleased; treadpool, a DDT player, 2026-11-17:
   "Would be cleaner if it only showed the DoTs that are actively ticking";
   Dyre: "Yes, build it"): `store.hideEmpty` true (`TRACKER_HIDE_EMPTY`, a

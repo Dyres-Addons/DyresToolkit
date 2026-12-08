@@ -51,9 +51,17 @@ local STRIPES = "Interface\\AddOns\\DyresToolkit\\Textures\\Stripes"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local OUTLINE = 1
 -- A bar whose own fill is within this much of the block's color (red + green
--- + blue apart; a tracker row in a purple panel) gets a lighter block.
-local SAME_COLOR = 0.15
+-- + blue apart) gets a block that stands out from it: darker on a light bar,
+-- lighter on a dark one. Unreleased, 2.25.2 (Dyre, 2026-12-08, the DoT
+-- tracker row: "The two purple textures (dies overlay on our health bar) is
+-- almost invisible"): the default purple block (0.64, 0.21, 0.93) on DDT's
+-- lavender Target panel (#8787ED) is 0.43 apart, so the old limit of 0.15,
+-- which only lightened, never caught it. A bar is light when its luminance
+-- (Rec. 709) is above LIGHT_BAR.
+local CLOSE_COLOR = 0.6
+local LIGHT_BAR = 0.4
 local LIGHTEN = 0.5
+local DARKEN = 0.55
 local OUTLINE_LIGHTEN = 0.4
 local OUTLINE_ALPHA = 0.3
 local DIES_TEXT = "DIES"
@@ -520,13 +528,45 @@ local function Lighter(r, g, b, share)
     return r + (1 - r) * share, g + (1 - g) * share, b + (1 - b) * share
 end
 
--- The block's color, lighter on a bar whose own fill has the same color.
+local function Darker(r, g, b, share)
+    return r * (1 - share), g * (1 - share), b * (1 - share)
+end
+
+-- The block's color: on a bar whose own fill is close to it (CLOSE_COLOR),
+-- darker on a light bar and lighter on a dark one; else the caller's color.
+-- A secret bar color is never compared: the caller's color then.
+-- A bar's color as its owner set it (DotTracker's rows): on Forever a bar
+-- that took a secret health answers GetStatusBarColor with secrets in
+-- combat (likely; Dyre's 2.25.2 test, 2026-12-08: the row's block kept its
+-- purple), so the owner tells us. Weak keys.
+local barColors = setmetatable({}, {__mode = "k"})
+function DyresToolkit.SetBarColorHint(bar, r, g, b)
+    if type(bar) ~= "table" then
+        return false
+    end
+    if type(r) == "number" and type(g) == "number" and type(b) == "number" then
+        barColors[bar] = {r, g, b}
+    else
+        barColors[bar] = nil
+    end
+    return true
+end
+
 local function BlockColor(bar, color)
     local r, g, b = color[1], color[2], color[3]
-    local br, bg, bb = bar:GetStatusBarColor()
+    local br, bg, bb
+    local hint = barColors[bar]
+    if hint then
+        br, bg, bb = hint[1], hint[2], hint[3]
+    else
+        br, bg, bb = bar:GetStatusBarColor()
+    end
     if type(br) == "number" and type(bg) == "number" and type(bb) == "number" and not IsSecret(br)
             and not IsSecret(bg) and not IsSecret(bb)
-            and math.abs(br - r) + math.abs(bg - g) + math.abs(bb - b) < SAME_COLOR then
+            and math.abs(br - r) + math.abs(bg - g) + math.abs(bb - b) < CLOSE_COLOR then
+        if 0.2126 * br + 0.7152 * bg + 0.0722 * bb > LIGHT_BAR then
+            return Darker(r, g, b, DARKEN)
+        end
         return Lighter(r, g, b, LIGHTEN)
     end
     return r, g, b

@@ -4,6 +4,12 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.25.2
+### Fixes
+- While frames are unlocked, the DoT tracker's panels now show at full opacity with a gold outline and their names, whatever their opacity and border settings are. Before, a tracker set to 0 opacity and 0 border was nearly invisible while unlocked, so you couldn't find it to move it. Lock frames again and your settings come right back.
+- The damage-to-come block now stands out on a health bar of a similar color. Before, the purple stripes almost vanished on the tracker's lavender health bar. Now the block goes darker on a light bar and lighter on a dark one.
+- In the Compact look, DIES now sits just outside the tracker row, like it does on your target frame. Before, it covered the mob's name. If the tracker is right at the edge of your screen, DIES moves to the row's other side.
+
 ## 2.25.1
 ### Fixes
 - On WoW: Forever, a resisted DoT no longer leaves its damage-to-come block on the mob's health bar. The game reports some resists as a hit for 0 damage, or a moment before your cast finishes, or late on a slow connection, and all of these now count. Thanks to magirific on CurseForge for the report.

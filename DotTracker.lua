@@ -84,6 +84,16 @@ DyresToolkit.TRACKER_PANELS = {"target", "focus", "list"}
 DyresToolkit.TRACKER_FRAME = true
 -- tracker:SetSlots(slots) (2.22.0): new slots for a live tracker.
 DyresToolkit.TRACKER_SET_SLOTS = 1
+-- Unlocked panels show (unreleased; Dyre, 2026-12-08, via the lead: at
+-- opacity 0 and border 0 the unlocked tracker was almost invisible, so the
+-- player could not find it to move it): while frames are unlocked each
+-- panel draws at full opacity (store.panelOpacity is not read), with a gold
+-- mover (the widgets' outline, a faint fill) and its label, whatever the
+-- frame and outline settings; locked, they apply as before. The widgets'
+-- bar rule (BAR_OPACITY_VERSION: "While frames are unlocked a bar shows
+-- fully"). The lock change rebuilds the rows out of combat (their bars carry
+-- the opacity). Owners need not check it; DDT's tests do.
+DyresToolkit.TRACKER_UNLOCKED_SHOWN = 1
 -- Per-panel settings (unreleased; Dyre, 2026-11-21: "The panel settings need
 -- to be organized by the panel they control, and each needs it's own config
 -- (size, border width, etc.)"; "The show mob health checkbox, and text
@@ -109,6 +119,17 @@ local AURA_CONFIRM_SECONDS = 1.5
 local AURA_FILTER = "HARMFUL|PLAYER"
 local BROWN = {0.28, 0.16, 0.07, 0.85}
 local PLACEHOLDER_ALPHA = 0.3
+-- DIES outside a Compact row (2.25.2): the gap to the row, and the room it
+-- needs left of the row before it goes to the right (UI units; the row
+-- badge's skull and text at size 10 are about 50 wide).
+local DIES_GAP = 2
+local DIES_ROOM = 60
+-- The unlocked mover (TRACKER_UNLOCKED_SHOWN): Widgets.lua's MOVER_INSET,
+-- MOVER_EDGE, and GOLD, plus a faint dark fill.
+local MOVER_INSET = 4
+local MOVER_EDGE = 14
+local MOVER_GOLD = {1, 0.82, 0}
+local MOVER_FILL = {0, 0, 0, 0.35}
 local DEFAULT_POINT = {"CENTER", "CENTER", -260, 120}
 -- The panels' labels while frames are unlocked (2.20.0; Dyre, 2026-11-28:
 -- "A lot of the WTF widgets (DoT trackers, CC Bars) do not have any label at
@@ -420,9 +441,17 @@ function DyresToolkit.CreateDotTracker(spec)
 
     -- Sizes ----------------------------------------------------------------------
 
-    local function PanelAlpha(row)
-        local opacity = type(store.panelOpacity) == "table" and store.panelOpacity[row.panelKey or "list"]
+    -- A panel's opacity, 0 to 1: full while unlocked (TRACKER_UNLOCKED_SHOWN).
+    local function SectionAlpha(key)
+        if not Locked() then
+            return 1
+        end
+        local opacity = type(store.panelOpacity) == "table" and store.panelOpacity[key]
         return (type(opacity) == "number" and opacity or 100) / 100
+    end
+
+    local function PanelAlpha(row)
+        return SectionAlpha(row.panelKey or "list")
     end
 
     local function IsCompact()
@@ -741,7 +770,61 @@ function DyresToolkit.CreateDotTracker(spec)
     -- the numbers stay, so DIES goes just left of the first of them, in the
     -- room between the name and its texts (Dyre's screenshot, 2026-11-09:
     -- "43% |4DIES"); without texts, the bar's end.
+    --
+    -- The Compact look (unreleased, 2.25.2; Dyre's screenshot, 2026-12-08:
+    -- the row showed "S DIES 49% | 282", DIES over "Stormscale Myrmidon"):
+    -- its row has no room between the name and the texts, so DIES goes
+    -- outside the row, at the health bar's outer end: on the left as on the
+    -- target frame, or on the right with the name on the right. When that
+    -- side of the row is within DIES_ROOM of the screen's edge, it goes on
+    -- the row's other side. The edges come from the panel's anchor only
+    -- (CENTER on UIParent's bottom left, as the toolkit places it; never
+    -- GetCenter or GetLeft, see Layout.lua); any other anchor: no flip.
+    local function RowScreenEdges(row)
+        local key = row.panelKey or "list"
+        local section = tracker.sections[key]
+        if not section or type(section.GetNumPoints) ~= "function" or section:GetNumPoints() ~= 1
+                or not UIParent or type(UIParent.GetWidth) ~= "function" then
+            return nil
+        end
+        local point, relative, relativePoint, x = section:GetPoint(1)
+        local screen = UIParent:GetWidth()
+        if point ~= "CENTER" or relative ~= UIParent or relativePoint ~= "BOTTOMLEFT" or type(x) ~= "number"
+                or DyresToolkit.IsSecret(x) or type(screen) ~= "number" then
+            return nil
+        end
+        local ratio = 1
+        if type(section.GetEffectiveScale) == "function" and type(UIParent.GetEffectiveScale) == "function" then
+            local mine, parent = section:GetEffectiveScale(), UIParent:GetEffectiveScale()
+            if type(mine) == "number" and type(parent) == "number" and parent > 0 then
+                ratio = mine / parent
+            end
+        end
+        local half = RowWidth(key) / 2
+        return (x - half) * ratio, (x + half) * ratio, screen
+    end
+
+    local function CompactDiesPlace(row)
+        local where = Sizes(row.panelKey).namePosition
+        local left, right, screen = RowScreenEdges(row)
+        if where == "right" then
+            if left and right > screen - DIES_ROOM then
+                return {"RIGHT", row, "LEFT", -DIES_GAP}
+            end
+            return {"LEFT", row.health, "RIGHT", HEALTH_INSET + DIES_GAP}
+        end
+        if left and left < DIES_ROOM then
+            return {"LEFT", row, "RIGHT", DIES_GAP}
+        end
+        local inset = where == "left" and HEALTH_INSET or PADDING
+        return {"RIGHT", row.health, "LEFT", -(inset + DIES_GAP)}
+    end
+
     local function RowDiesPlace(row)
+        if IsCompact() and row.health then
+            local outside = CompactDiesPlace(row)
+            return outside, outside
+        end
         local first = row.healthPercent or row.healthNumber
         local secret = first and {"RIGHT", first, "LEFT", -2} or nil
         if row.healthNumber then
@@ -791,6 +874,9 @@ function DyresToolkit.CreateDotTracker(spec)
         bar:Show()
         local place, secretPlace = RowDiesPlace(row)
         local dies = DrawRow(bar, guid, health, place, secretPlace)
+        -- DIES takes the number's place only on a Bars row; a Compact row's
+        -- DIES is outside the row (2.25.2), so its texts stay.
+        dies = dies and not IsCompact()
         if row.healthPercent then
             row.healthPercent:SetText(PercentText(unit, row.healthNumber ~= nil and not dies))
         end
@@ -901,6 +987,11 @@ function DyresToolkit.CreateDotTracker(spec)
         end
         if row.health then
             row.health:SetStatusBarColor(r, g, b, HEALTH_ALPHA)
+            -- The block's contrast rule (2.25.2) gets the color from us: the
+            -- bar may answer with secrets in combat.
+            if type(DyresToolkit.SetBarColorHint) == "function" then
+                DyresToolkit.SetBarColorHint(row.health, r, g, b)
+            end
         end
     end
 
@@ -1900,11 +1991,17 @@ function DyresToolkit.CreateDotTracker(spec)
     end
 
     -- A panel's opacity: the whole section frame, at once, also in combat.
+    -- The movers (our own plain frames) follow the lock.
     local function ApplyPanelOpacity()
+        local unlocked = not Locked()
         for key, frame in pairs(tracker.sections) do
-            local opacity = type(store.panelOpacity) == "table" and store.panelOpacity[key]
-            frame:SetAlpha((type(opacity) == "number" and opacity or 100) / 100)
+            frame:SetAlpha(SectionAlpha(key))
+            local mover = tracker.movers and tracker.movers[key]
+            if mover then
+                mover:SetShown(unlocked)
+            end
         end
+        tracker.shownUnlocked = unlocked
     end
 
     -- Events -------------------------------------------------------------------
@@ -2000,6 +2097,12 @@ function DyresToolkit.CreateDotTracker(spec)
         DyresToolkit.SetOwnerEnabled(kind, spec.addon, store.enabled ~= false and #SLOTS > 0)
         ApplyPinnedVisibility()
         Layout()
+        -- The lock changed (TRACKER_UNLOCKED_SHOWN): the panels' opacity and
+        -- movers at once; the rows' bars with the rebuild (out of combat).
+        if tracker.shownUnlocked ~= not Locked() then
+            ApplyPanelOpacity()
+            BuildRows()
+        end
     end
 
     -- TRACKER_SET_SLOTS (2.22.0; Dyre, 2026-12-02: Side-effect DoTs must
@@ -2182,11 +2285,30 @@ function DyresToolkit.CreateDotTracker(spec)
         frame:SetClampedToScreen(true)
         frame:EnableMouse(false)
         tracker.sections[key] = frame
+        -- The mover (TRACKER_UNLOCKED_SHOWN): the widgets' gold outline and a
+        -- faint fill, under the rows, shown only while unlocked; no mouse.
+        local mover = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+        mover:SetPoint("TOPLEFT", -MOVER_INSET, MOVER_INSET)
+        mover:SetPoint("BOTTOMRIGHT", MOVER_INSET, -MOVER_INSET)
+        if type(mover.SetFrameLevel) == "function" and type(frame.GetFrameLevel) == "function" then
+            mover:SetFrameLevel(frame:GetFrameLevel())
+        end
+        if mover.SetBackdrop then
+            mover:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = MOVER_EDGE,
+                insets = {left = 3, right = 3, top = 3, bottom = 3}})
+            mover:SetBackdropColor(MOVER_FILL[1], MOVER_FILL[2], MOVER_FILL[3], MOVER_FILL[4])
+            mover:SetBackdropBorderColor(MOVER_GOLD[1], MOVER_GOLD[2], MOVER_GOLD[3])
+        end
+        mover:EnableMouse(false)
+        mover:SetShown(not Locked())
+        tracker.movers = tracker.movers or {}
+        tracker.movers[key] = mover
         if type(frame.CreateFontString) == "function" and type(DyresToolkit.SetOutlineLabel) == "function" then
             local text = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             tracker.sectionLabels = tracker.sectionLabels or {}
-            tracker.sectionLabels[key] = {text = text, place = DyresToolkit.SetOutlineLabel(frame, frame, text,
-                {addon = spec.addon, name = SECTION_LABELS[key], locked = Locked, gap = 4})}
+            tracker.sectionLabels[key] = {text = text, place = DyresToolkit.SetOutlineLabel(frame, mover, text,
+                {addon = spec.addon, name = SECTION_LABELS[key], locked = Locked, gap = 2})}
             if type(text.SetShown) == "function" then
                 text:SetShown(not Locked())
             end

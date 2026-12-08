@@ -1861,7 +1861,10 @@ local function healthBar(options)
     function bar:GetStatusBarTexture() return fill end
     function bar:GetReverseFill() return options.reverse == true end
     function bar:GetFrameLevel() return 5 end
-    function bar:GetStatusBarColor() return 0, 1, 0 end
+    function bar:GetStatusBarColor()
+        local color = options.color or {0, 1, 0}
+        return color[1], color[2], color[3]
+    end
     function bar:GetOrientation()
         if options.orientation ~= nil then return options.orientation end
         return options.vertical and "VERTICAL" or "HORIZONTAL"
@@ -2309,7 +2312,40 @@ test("block style: stripes tiled, the caller's color and opacity, a 1 px outline
     equal(overlay.calls.SetStatusBarColor[4], 0, "the measuring fill is clear")
 end)
 
-test("block style: solid, the bar's own texture or atlas, no outline, lighter on a bar of its color", function()
+test("block style: a block close to its bar's color stands out: darker on a light bar, lighter on a dark one", function()
+    local state = fixture()
+    barWorld(state)
+    local toolkit = state.toolkit
+    -- Dyre, 2026-12-08: the default purple block on DDT's lavender Target
+    -- panel row (#8787ED) was almost invisible; 0.43 apart, not caught before.
+    local lavender = healthBar({color = {0x87 / 255, 0x87 / 255, 0xED / 255}})
+    toolkit.DrawPrediction(lavender, "plate", 300, 1000, {color = {0.64, 0.21, 0.93}})
+    local block = state.made[1].block.calls.SetVertexColor
+    near(block[1], 0.64 * 0.45, "darker red")
+    near(block[2], 0.21 * 0.45, "darker green")
+    near(block[3], 0.93 * 0.45, "darker blue")
+    -- A dark purple bar: the block goes lighter.
+    local dark = healthBar({color = {0.45, 0.15, 0.7}})
+    toolkit.DrawPrediction(dark, "plate", 300, 1000, {color = {0.64, 0.21, 0.93}})
+    near(state.made[3].block.calls.SetVertexColor[1], 0.64 + 0.36 * 0.5, "lighter on a dark bar")
+    -- A red target bar keeps the caller's purple, as before.
+    local red = healthBar({color = {1, 0, 0}})
+    toolkit.DrawPrediction(red, "plate", 300, 1000, {color = {0.64, 0.21, 0.93}})
+    near(state.made[5].block.calls.SetVertexColor[1], 0.64, "a far color keeps it")
+    -- A secret bar color is never compared: the caller's color.
+    local secret = healthBar()
+    function secret:GetStatusBarColor() return SECRET, SECRET, SECRET end
+    toolkit.DrawPrediction(secret, "plate", 300, 1000, {color = {0.64, 0.21, 0.93}})
+    near(state.made[7].block.calls.SetVertexColor[1], 0.64, "a secret color keeps it")
+    -- The owner's hint wins over a secret answer (DotTracker's rows).
+    local hinted = healthBar()
+    function hinted:GetStatusBarColor() return SECRET, SECRET, SECRET end
+    equal(toolkit.SetBarColorHint(hinted, 0x87 / 255, 0x87 / 255, 0xED / 255), true)
+    toolkit.DrawPrediction(hinted, "plate", 300, 1000, {color = {0.64, 0.21, 0.93}})
+    near(state.made[9].block.calls.SetVertexColor[1], 0.64 * 0.45, "darker from the hint")
+end)
+
+test("block style: solid, the bar's own texture or atlas, no outline, darker on a light bar of its color", function()
     local state = fixture()
     barWorld(state)
     local toolkit = state.toolkit
@@ -2326,9 +2362,10 @@ test("block style: solid, the bar's own texture or atlas, no outline, lighter on
     local atlas = healthBar({atlas = "UI-HUD-CoolDownManager-Bar"})
     toolkit.DrawPrediction(atlas, "plate", 300, 1000, {fill = "bar"})
     equal(state.made[3].block.calls.SetAtlas[1], "UI-HUD-CoolDownManager-Bar", "Era's plate atlas")
-    -- healthBar's own color is green (0, 1, 0): 0.12 from 0.04, 0.96, 0.04.
+    -- healthBar's own color is green (0, 1, 0), a light bar: 0.12 from
+    -- 0.04, 0.96, 0.04, so the block goes 55% darker (2.25.2).
     toolkit.DrawPrediction(bar, "plate", 300, 1000, {fill = "solid", color = {0.04, 0.96, 0.04}})
-    near(overlay.block.calls.SetVertexColor[1], 0.52, "50% lighter on a bar of the same color")
+    near(overlay.block.calls.SetVertexColor[2], 0.96 * 0.45, "55% darker on a light bar of the same color")
     toolkit.DrawPrediction(bar, "plate", 300, 1000, {fill = "solid", color = {0.64, 0.21, 0.93}})
     near(overlay.block.calls.SetVertexColor[1], 0.64, "another color keeps it")
     toolkit.DrawPrediction(bar, "plate", 300, 1000, {fill = "glitter", color = "purple", opacity = "x"})
@@ -4250,6 +4287,34 @@ local function dotTracker(state, extra)
     return tracker, store, saved
 end
 
+test("TRACKER_UNLOCKED_SHOWN: unlocked panels draw full with a gold mover at opacity 0 and border 0", function()
+    -- Dyre, 2026-12-08, via the lead: the unlocked tracker was almost invisible.
+    local state = fixture()
+    dotWorld(state)
+    equal(state.toolkit.TRACKER_UNLOCKED_SHOWN, 1)
+    local tracker = dotTracker(state, {store = {panelOpacity = {target = 0, focus = 0, list = 0},
+        outlineWidth = 0, frame = false}})
+    for key, frame in pairs(tracker.sections) do
+        equal(frame.alpha, 0, key .. ": locked, the saved opacity")
+        equal(not not tracker.movers[key]:IsShown(), false, key .. ": locked, no mover")
+    end
+    state.locked = false
+    tracker:Refresh()
+    for key, frame in pairs(tracker.sections) do
+        equal(frame.alpha, 1, key .. ": unlocked, full")
+        equal(not not tracker.movers[key]:IsShown(), true, key .. ": unlocked, the mover")
+    end
+    for _, row in pairs(tracker.pinned) do
+        equal(row.outline, nil, "border 0: no outline")
+    end
+    state.locked = true
+    tracker:Refresh()
+    for key, frame in pairs(tracker.sections) do
+        equal(frame.alpha, 0, key .. ": locked again")
+        equal(not not tracker.movers[key]:IsShown(), false, key .. ": locked again, no mover")
+    end
+end)
+
 test("the DoT tracker keeps WTF's three section names and its pinned recasts", function()
     local state = fixture()
     dotWorld(state)
@@ -5112,6 +5177,59 @@ test("with a secret health a row keeps its numbers, and DIES goes just left of t
     equal(places.secret[1], "RIGHT")
     equal(places.secret[2], row.healthPercent, "secret: left of the first text")
     equal(places.secret[3], "LEFT")
+end)
+
+test("2.25.2: a Compact row puts DIES outside the row, keeps its texts, and flips at a screen edge", function()
+    -- Dyre's screenshot, 2026-12-08: "S DIES 49% | 282", DIES over the name.
+    local state = fixture()
+    dotWorld(state, {nameplate1 = mob("Creature-1", "Grunt")})
+    state.env.UnitHealth = function() return 300 end
+    state.env.UnitHealthMax = function() return 500 end
+    state.env.AbbreviateNumbers = function(value) return tostring(value) end
+    local places, dies = {}, true
+    local predictor = {Available = function() return true end, SetTracker = function() end,
+        DrawRow = function(_, _, _, _, place, secretPlace)
+            places.place, places.secret = place, secretPlace
+            return dies
+        end}
+    local hinted, hint = {}, state.toolkit.SetBarColorHint
+    state.toolkit.SetBarColorHint = function(bar, ...) hinted[bar] = {...}; return hint(bar, ...) end
+    local tracker, store = dotTracker(state, {store = {theme = "compact", health = true, healthText = "both"},
+        predictor = predictor})
+    cast(state, "Grunt", 172, "c1")
+    local row = tracker.rows[1]
+    equal(type(hinted[row.health]), "table", "the row tells the block code its health color")
+    equal(places.place, places.secret, "the same place, readable or secret")
+    equal(places.place[1], "RIGHT")
+    equal(places.place[2], row.health, "left of the health bar, as on the target frame")
+    equal(places.place[3], "LEFT")
+    equal(places.place[4], -5, "past the bar's inset, outside the row")
+    equal(row.healthNumber.text ~= "", true, "DIES is not on the number, so the number stays")
+    -- The name on the right: the health bar ends at the row's right, so DIES goes there.
+    store.sizes.compact.namePosition = "right"
+    tracker:RefreshPrediction("Creature-1")
+    equal(places.place[1], "LEFT")
+    equal(places.place[2], row.health)
+    equal(places.place[3], "RIGHT")
+    equal(places.place[4], 5)
+    -- Name on the left again, with the panel at the screen's left edge: DIES flips right.
+    store.sizes.compact.namePosition = "left"
+    local section = tracker.sections[row.panelKey or "list"]
+    local uiParent = state.env.UIParent
+    function uiParent:GetWidth() return 1920 end
+    function section:GetNumPoints() return 1 end
+    function section:GetPoint() return "CENTER", uiParent, "BOTTOMLEFT", 40, 500 end
+    tracker:RefreshPrediction("Creature-1")
+    equal(places.place[1], "LEFT", "flipped to the row's right")
+    equal(places.place[2], row)
+    equal(places.place[3], "RIGHT")
+    -- Away from the edge: back on the left. Another anchor: no flip.
+    function section:GetPoint() return "CENTER", uiParent, "BOTTOMLEFT", 600, 500 end
+    tracker:RefreshPrediction("Creature-1")
+    equal(places.place[2], row.health, "room on the left")
+    function section:GetPoint() return "TOPLEFT", uiParent, "TOPLEFT", 0, 0 end
+    tracker:RefreshPrediction("Creature-1")
+    equal(places.place[2], row.health, "an anchor it cannot read: no flip")
 end)
 
 test("DoT tracker 2.20.0: each panel has a short label while frames are unlocked", function()
