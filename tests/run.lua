@@ -5431,8 +5431,8 @@ local function hiddenWorld(state, units)
     state.env.TargetFrame = nil
     state.env.C_Spell.GetSpellDescription = function(id) return TOOLTIPS[id] end
     state.env.UnitLevel = function() return 60 end
-    state.hit = function(unit, action, amount, school)
-        emit(state, "UNIT_COMBAT", unit, action, "", amount, school)
+    state.hit = function(unit, action, amount, school, flags)
+        emit(state, "UNIT_COMBAT", unit, action, flags or "", amount, school)
     end
 end
 
@@ -5498,6 +5498,104 @@ test("Forever: a resist in the DoT's school drops it; a melee avoid or another s
     state.now = state.now + 3
     state.hit("target", "WOUND", SECRET, SHADOW)
     equal(made:PredictedDamage("Creature-1"), 30)
+end)
+
+test("Forever: a resist that comes just before SUCCEEDED drops the DoT; an old one or another school does not", function()
+    local state = fixture()
+    hiddenWorld(state)
+    local made = predictor(state)
+    emit(state, "UNIT_SPELLCAST_SENT", "player", "Grunt", "Cast-1", 172)
+    state.hit("target", "RESIST", nil, SHADOW)
+    emit(state, "UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 172)
+    equal(made:PredictedDamage("Creature-1"), 0, "resisted before the cast's end")
+    contains(table.concat(made:DebugLines(), "|"), "resists before the cast's end 1")
+    -- 0.5 s old: not this cast's outcome.
+    state.hit("target", "RESIST", nil, SHADOW)
+    state.now = state.now + 0.5
+    cast(state, "Grunt", 172, "Cast-2")
+    equal(made:PredictedDamage("Creature-1"), 40, "an old resist")
+    -- Another school just before: not ours.
+    state.now = state.now + 2
+    state.hit("target", "RESIST", nil, FIRE)
+    cast(state, "Grunt", 172, "Cast-3")
+    equal(made:PredictedDamage("Creature-1"), 40)
+    -- A secret school just before: shown from its first tick.
+    state.now = state.now + 2
+    state.hit("target", "RESIST", nil, SECRET)
+    cast(state, "Grunt", 172, "Cast-4")
+    equal(made.mobs["Creature-1"].dots.corruption.doubtful, true)
+end)
+
+test("Forever: a resist the client sends as WOUND with the RESIST flag drops the DoT", function()
+    local state = fixture()
+    hiddenWorld(state)
+    local made = predictor(state)
+    cast(state, "Grunt", 172, "Cast-1")
+    equal(made:PredictedDamage("Creature-1"), 40)
+    state.hit("target", "WOUND", SECRET, SHADOW, "RESIST")
+    equal(made:PredictedDamage("Creature-1"), 0, "resisted, after the cast")
+    -- Before SUCCEEDED.
+    state.now = state.now + 2
+    emit(state, "UNIT_SPELLCAST_SENT", "player", "Grunt", "Cast-2", 172)
+    state.hit("target", "WOUND", SECRET, SHADOW, "RESIST")
+    emit(state, "UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", 172)
+    equal(made:PredictedDamage("Creature-1"), 0, "resisted, before the cast's end")
+    -- A secret flag tells nothing: the DoT stays.
+    state.now = state.now + 2
+    cast(state, "Grunt", 172, "Cast-3")
+    state.hit("target", "WOUND", SECRET, SHADOW, SECRET)
+    equal(made:PredictedDamage("Creature-1"), 40, "a secret flag")
+    -- A later tick with the flag (a partial resist) still counts as the tick.
+    state.now = state.now + 3
+    state.hit("target", "WOUND", SECRET, SHADOW, "RESIST")
+    equal(made.mobs["Creature-1"].dots.corruption.seen, 1, "the tick counts")
+    -- Immolate's direct hit may be resisted in part: shown from its first tick.
+    state.now = state.now + 2
+    cast(state, "Grunt", 348, "Cast-4")
+    state.hit("target", "WOUND", SECRET, FIRE, "RESIST")
+    local immolate = made.mobs["Creature-1"].dots.immolate
+    equal(immolate ~= nil and immolate.doubtful, true, "Immolate kept, doubtful")
+    contains(table.concat(made:DebugLines(), "|"), "Resists seen: as RESIST 0, as WOUND 4; WOUND flags hidden 1")
+end)
+
+test("Forever: a resisted refresh keeps the DoT that was there; a resist kept past combat is dropped", function()
+    local state = fixture()
+    hiddenWorld(state)
+    local made = predictor(state)
+    cast(state, "Grunt", 172, "Cast-1")
+    local first = made.mobs["Creature-1"].dots.corruption
+    state.now = state.now + 2
+    state.hit("target", "RESIST", nil, SHADOW)
+    cast(state, "Grunt", 172, "Cast-2")
+    equal(made.mobs["Creature-1"].dots.corruption, first, "the old Corruption stays")
+    state.hit("target", "RESIST", nil, SHADOW)
+    emit(state, "PLAYER_REGEN_ENABLED")
+    cast(state, "Grunt", 172, "Cast-3")
+    equal(made.mobs["Creature-1"].dots.corruption ~= first, true, "combat's end clears a kept resist")
+end)
+
+test("Forever: the outcome window grows by your latency, at most 0.6 s", function()
+    local state = fixture()
+    hiddenWorld(state)
+    state.env.GetNetStats = function() return 0, 0, 80, 300 end
+    local made = predictor(state)
+    cast(state, "Grunt", 172, "Cast-1")
+    state.now = state.now + 0.65
+    state.hit("target", "RESIST", nil, SHADOW)
+    equal(made:PredictedDamage("Creature-1"), 0, "0.4 s + 0.3 s world latency")
+    contains(table.concat(made:DebugLines(), "|"), "Outcome window 0.70 s (latency 0.30 s)")
+    state.env.GetNetStats = function() return 0, 0, 80, SECRET end
+    cast(state, "Grunt", 172, "Cast-2")
+    state.now = state.now + 0.45
+    state.hit("target", "RESIST", nil, SHADOW)
+    equal(made:PredictedDamage("Creature-1"), 0, "a secret world latency: home latency (0.08 s)")
+    state.env.GetNetStats = function() return 0, 0, 0, 5000 end
+    cast(state, "Grunt", 172, "Cast-3")
+    state.now = state.now + 1.1
+    state.hit("target", "RESIST", nil, SHADOW)
+    equal(made:PredictedDamage("Creature-1"), 40, "capped: 0.4 s + 0.6 s")
+    state.env.GetNetStats = function() error("no stats") end
+    contains(table.concat(made:DebugLines(), "|"), "latency 0.00 s")
 end)
 
 test("Forever: missed ticks on a mob you see drop the DoT; a mob no unit shows keeps it", function()

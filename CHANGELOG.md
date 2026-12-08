@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.25.1
+### Fixes
+- On WoW: Forever, a resisted DoT no longer leaves its damage-to-come block on the mob's health bar. The game reports some resists as a hit for 0 damage, or a moment before your cast finishes, or late on a slow connection, and all of these now count. Thanks to magirific on CurseForge for the report.
+
 ## 2.25.0
 ### Features
 - Proc arcs can have more than one look. Dyre's Buff Reminders uses this for its new Fire, Frost, and Shadow arcs: each proc gets a Look setting, and a Color setting for looks that take a color.

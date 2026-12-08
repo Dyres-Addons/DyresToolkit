@@ -27,6 +27,12 @@ local DyresToolkit = ns.toolkit
 --     (GUIDs are secret in instances), else "target".
 --   - UNIT_COMBAT: the first outcome on the mob within OUTCOME_WINDOW after
 --     the cast says whether it landed (a spell avoid in its school drops it).
+--     The window grows by your world latency (at most MAX_LATENCY), and an
+--     avoid up to EARLY_AVOID before SUCCEEDED counts too (2.25.1).
+--     The client sends a full resist as WOUND with the flag "RESIST" (its
+--     own CombatFeedback.lua), so that counts as a spell avoid; on a DoT
+--     with a direct hit it may be a partial resist, so the DoT turns
+--     doubtful (shown from its first tick) instead (2.25.1).
 --     A WOUND or ABSORB in the DoT's school, within TICK_WINDOW of an open
 --     tick slot (TICK_WINDOW_ANCHORED once its first tick is seen), is a
 --     tick; its amount is secret in combat, so it counts without a size.
@@ -85,6 +91,12 @@ local TICK_WINDOW = 0.45
 local TICK_WINDOW_ANCHORED = 0.25
 local MISSES_TO_DROP = 2
 local OUTCOME_WINDOW = 0.4
+-- The outcome window grows by your world latency (GetNetStats), at most this
+-- much, and a resist in the DoT's school up to EARLY_AVOID before the cast's
+-- SUCCEEDED counts too: the two events can come in either order (magirific
+-- on CurseForge, 2026-12-06: a resisted DoT still showed its block).
+local MAX_LATENCY = 0.6
+local EARLY_AVOID = 0.3
 local SENT_EXPIRY = 10
 local MIN_METER_TICKS = 2
 local METER_SHARE_MIN, METER_SHARE_MAX = 0.5, 2.5
@@ -240,7 +252,8 @@ function DyresToolkit.CreateDotPredictor(spec)
     local store = spec.store
     local api = DyresToolkit.HealthBars
     local predict = {mobs = {}, byName = {}, lastCast = {}, plates = {}, units = {}, read = EventInfoReader(),
-        player = UnitGUID("player"), hidden = hidden, sent = {}, power = {}, spells = {}, tally = {}, points = {}}
+        player = UnitGUID("player"), hidden = hidden, sent = {}, power = {}, spells = {}, tally = {}, points = {},
+        avoided = {}, early = 0, resists = {event = 0, wound = 0, hidden = 0}}
     local events = CreateFrame("Frame")
     ImportTicks(spec.addon, spec.legacyTicks)
 
@@ -775,9 +788,31 @@ function DyresToolkit.CreateDotPredictor(spec)
         return (dot.late and not dot.anchored and not dot.landed) and PROJECTILE_TRAVEL or 0
     end
 
-    -- A cast's outcome comes when it lands: later for a projectile.
+    -- Your world latency in seconds (else home latency), 0 to MAX_LATENCY;
+    -- 0 when the client gives none or a secret.
+    local function Latency()
+        local stats = rawget(_G, "GetNetStats")
+        if type(stats) ~= "function" then
+            return 0
+        end
+        local ok, _, _, home, world = pcall(stats)
+        if not ok then
+            return 0
+        end
+        local ms = world
+        if DyresToolkit.IsSecret(ms) or type(ms) ~= "number" or ms <= 0 then
+            ms = home
+        end
+        if DyresToolkit.IsSecret(ms) or type(ms) ~= "number" or ms <= 0 then
+            return 0
+        end
+        return math.min(ms / 1000, MAX_LATENCY)
+    end
+
+    -- A cast's outcome comes when it lands: later for a projectile, and later
+    -- by your latency.
     local function OutcomeWindow(dot)
-        return OUTCOME_WINDOW + (dot.late and PROJECTILE_TRAVEL or 0)
+        return OUTCOME_WINDOW + Latency() + (dot.late and PROJECTILE_TRAVEL or 0)
     end
 
     -- "... 10 Shadow damage over 15 sec." (the last such clause: Immolate's
@@ -953,6 +988,48 @@ function DyresToolkit.CreateDotPredictor(spec)
         end)
     end
 
+    -- A cast that did not land: the DoT before it (a refresh resisted) or none.
+    local function Undo(key, dot)
+        local mob = predict.mobs[key]
+        if predict.cast and predict.cast.dot == dot then
+            predict.cast = nil
+        end
+        predict.avoided[key] = nil
+        if mob and mob.dots[dot.family] == dot then
+            mob.dots[dot.family] = dot.previous
+            if not dot.previous then
+                Forget(key, dot.family)
+            end
+        end
+        DrawGUID(key)
+    end
+
+    -- A spell avoid on this mob just before SUCCEEDED (the events' order is
+    -- not fixed): the cast's outcome. True when it dropped the DoT.
+    local function EarlyAvoid(key, dot)
+        local avoid = predict.avoided[key]
+        predict.avoided[key] = nil
+        if not avoid or GetTime() - avoid.at > EARLY_AVOID then
+            return false
+        end
+        if avoid.school == false then
+            -- Maybe someone else's: show it once it ticks.
+            dot.doubtful = true
+            return false
+        end
+        if avoid.school ~= Mask(dot.family) then
+            return false
+        end
+        predict.early = predict.early + 1
+        if avoid.wound and FAMILIES[dot.family].direct then
+            -- Maybe only part of the direct hit: show it once it ticks.
+            dot.doubtful = true
+            return false
+        end
+        Undo(key, dot)
+        return true
+    end
+
     local function Started(key, name, family, rankID)
         local dot, old = Apply(key, name, family, rankID)
         if not dot then
@@ -960,6 +1037,9 @@ function DyresToolkit.CreateDotPredictor(spec)
         end
         dot.missed, dot.ticked = 0, 0
         dot.previous = old
+        if EarlyAvoid(key, dot) then
+            return
+        end
         if InCombatLockdown() then
             local entry = Tally(dot)
             if key:find("-", 1, true) == nil then
@@ -1045,32 +1125,36 @@ function DyresToolkit.CreateDotPredictor(spec)
     local SPELL_AVOIDS = {MISS = true, RESIST = true, IMMUNE = true, EVADE = true, REFLECT = true}
     local MELEE_AVOIDS = {DODGE = true, PARRY = true, BLOCK = true, DEFLECT = true}
 
-    local function OnAvoid(key, school, now)
+    -- True when it was the open cast's outcome (used up). `wound`: the
+    -- client's WOUND with a RESIST flag, which may be a partial resist of a
+    -- direct hit (the amount is secret in combat).
+    local function OnAvoid(key, school, now, wound)
         local cast = predict.cast
         if not cast or cast.key ~= key or cast.landed then
-            return
+            return false
         end
         local dot = cast.dot
         local mob = predict.mobs[key]
         if not mob or mob.dots[dot.family] ~= dot then
-            return
+            return false
         end
         if now - cast.at > OutcomeWindow(dot) then
-            return
+            return false
         end
         if DyresToolkit.IsSecret(school) or type(school) ~= "number" then
             -- Maybe someone else's: show it once it ticks.
             dot.doubtful = true
+            return true
         elseif school == Mask(dot.family) then
-            predict.cast = nil
-            mob.dots[dot.family] = dot.previous
-            if not dot.previous then
-                Forget(key, dot.family)
+            if wound and FAMILIES[dot.family].direct then
+                dot.doubtful = true
+            else
+                Undo(key, dot)
             end
-            DrawGUID(key)
-            return
+            return true
         end
         -- Another school: not ours.
+        return false
     end
 
     -- A hit in a DoT's school, at an open tick slot: a tick.
@@ -1135,11 +1219,25 @@ function DyresToolkit.CreateDotPredictor(spec)
         DrawGUID(key)
     end
 
-    local function OnUnitCombat(unit, action, amount, school)
+    -- The client shows a full resist as WOUND with the flag "RESIST" and
+    -- amount 0 (CombatFeedback.lua, CombatFeedback_OnCombatEvent), so both
+    -- that and the action RESIST count.
+    local function OnUnitCombat(unit, action, flags, amount, school)
         if DyresToolkit.IsSecret(action) or type(action) ~= "string" then
             return
         end
         local avoid = SPELL_AVOIDS[action]
+        local wound = false
+        if action == "WOUND" then
+            if DyresToolkit.IsSecret(flags) then
+                predict.resists.hidden = predict.resists.hidden + 1
+            elseif flags == "RESIST" then
+                avoid, wound = true, true
+                predict.resists.wound = predict.resists.wound + 1
+            end
+        elseif action == "RESIST" then
+            predict.resists.event = predict.resists.event + 1
+        end
         if not avoid and action ~= "WOUND" and action ~= "ABSORB" then
             return
         end
@@ -1152,8 +1250,17 @@ function DyresToolkit.CreateDotPredictor(spec)
         end
         local now = GetTime()
         if avoid then
-            OnAvoid(key, school, now)
-            return
+            if OnAvoid(key, school, now, wound) then
+                return
+            end
+            -- Kept a moment for a cast whose SUCCEEDED comes next. A
+            -- secret school is kept as false, never compared.
+            local plain = not DyresToolkit.IsSecret(school) and type(school) == "number"
+            predict.avoided[key] = {at = now, school = plain and school or false, wound = wound}
+            if not wound then
+                return
+            end
+            -- A WOUND may be a partial resist of a tick: it still counts.
         end
         if DyresToolkit.IsSecret(school) or type(school) ~= "number" then
             return
@@ -1239,6 +1346,7 @@ function DyresToolkit.CreateDotPredictor(spec)
     end
 
     local function CombatEnded()
+        predict.avoided = {}
         for family in pairs(FAMILIES) do
             SpellPower(family)
         end
@@ -1257,7 +1365,7 @@ function DyresToolkit.CreateDotPredictor(spec)
         if event == "COMBAT_LOG_EVENT_UNFILTERED" then
             OnCombatLog()
         elseif event == "UNIT_COMBAT" then
-            OnUnitCombat(unit, second, fourth, fifth)
+            OnUnitCombat(unit, second, third, fourth, fifth)
         elseif event == "UNIT_SPELLCAST_SENT" then
             OnSent(second, third, fourth)
         elseif event == "UNIT_SPELLCAST_SUCCEEDED" and hidden then
@@ -1375,6 +1483,12 @@ function DyresToolkit.CreateDotPredictor(spec)
             end
         end
         lines[#lines + 1] = "Frames: " .. table.concat(frames, ", ")
+        if hidden then
+            lines[#lines + 1] = string.format("Outcome window %.2f s (latency %.2f s), resists before the cast's end %d",
+                OUTCOME_WINDOW + Latency(), Latency(), predict.early)
+            lines[#lines + 1] = string.format("Resists seen: as RESIST %d, as WOUND %d; WOUND flags hidden %d",
+                predict.resists.event, predict.resists.wound, predict.resists.hidden)
+        end
         local now, any = GetTime(), false
         for guid, mob in pairs(self.mobs) do
             any = true

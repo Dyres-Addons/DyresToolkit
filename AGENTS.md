@@ -1239,6 +1239,28 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   returns nil for DIES then; a row then puts DIES just left of its health texts (its `secretPlace`; the numbers stay), else at the bar's end. Methods: `Available`, `PredictedDamage(guid)`, `DrawRow(bar,
   guid, health, place)`, `Refresh`, `SetTracker` (DotTracker calls it),
   `DebugLines`. The tick weights are ClassData's (`TickWeight`).
+- Resists on the hidden path (unreleased, 2.25.1; magirific on CurseForge,
+  2026-12-06: on Forever the block stayed on a plate after a resisted DoT;
+  Dyre, 2026-12-07: "Build the DDT resist fix"). Before, only a spell avoid
+  in the DoT's school within OUTCOME_WINDOW (0.4 s) after SUCCEEDED dropped
+  it; else it stayed until MISSES_TO_DROP missed ticks, or for the whole DoT
+  when no unit showed the mob. Now the window adds your latency
+  (GetNetStats world, else home, in pcall; a secret or no value is 0; at
+  most `MAX_LATENCY` 0.6 s), and an avoid that came up to `EARLY_AVOID`
+  (0.3 s) before SUCCEEDED counts too (`predict.avoided[key]`, one per mob,
+  read once by the next cast on that mob, cleared at combat's end; a secret
+  school marks the DoT doubtful). A resisted refresh keeps the DoT that was
+  there (`Undo`). `/ddt debug` shows "Outcome window ... resists before the
+  cast's end N". Dyre's first in-game test (2026-12-07): a resisted DoT
+  still drew. The client's own CombatFeedback.lua shows a full resist from
+  UNIT_COMBAT action WOUND, amount 0, flag "RESIST", and the code took
+  every WOUND as a hit (it marked the cast landed). Now WOUND with a
+  readable "RESIST" flag is a spell avoid; on a `direct` family it may be a
+  partial resist, so it marks the DoT doubtful instead of dropping it; after
+  the outcome window it still counts as a tick. A secret flag changes
+  nothing. `/ddt debug` shows "Resists seen: as RESIST n, as WOUND n; WOUND
+  flags hidden n". Not checked in client: the events' real order and gap,
+  and whether the flag is readable in combat.
 - Every class in DotPredict (the DDT class gate; lead-approved engine items
   3 and 5, plus what option a and the new data need; the file's head):
   a rank with no base gives no first guess (source "waiting") and a saved
