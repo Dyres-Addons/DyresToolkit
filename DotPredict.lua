@@ -253,7 +253,7 @@ function DyresToolkit.CreateDotPredictor(spec)
     local api = DyresToolkit.HealthBars
     local predict = {mobs = {}, byName = {}, lastCast = {}, plates = {}, units = {}, read = EventInfoReader(),
         player = UnitGUID("player"), hidden = hidden, sent = {}, power = {}, spells = {}, tally = {}, points = {},
-        avoided = {}, early = 0, resists = {event = 0, wound = 0, hidden = 0}}
+        avoided = {}, early = 0, resists = {event = 0, wound = 0, hidden = 0}, evades = 0, avoidLog = {}}
     local events = CreateFrame("Frame")
     ImportTicks(spec.addon, spec.legacyTicks)
 
@@ -1012,6 +1012,12 @@ function DyresToolkit.CreateDotPredictor(spec)
         if not avoid or GetTime() - avoid.at > EARLY_AVOID then
             return false
         end
+        if avoid.evade then
+            -- The mob is resetting: nothing lands, whatever the school.
+            predict.early = predict.early + 1
+            Undo(key, dot)
+            return true
+        end
         if avoid.school == false then
             -- Maybe someone else's: show it once it ticks.
             dot.doubtful = true
@@ -1219,11 +1225,52 @@ function DyresToolkit.CreateDotPredictor(spec)
         DrawGUID(key)
     end
 
+    -- The last spell avoids for /debug (Dyre, 2026-12-10: DoTs on an
+    -- "immune"/resetting mob kept their block): the action, its school, and
+    -- the time from your last cast on that mob. Plain values only.
+    local AVOID_LOG = 5
+
+    local function NoteAvoid(key, action, school, now)
+        local schoolText = DyresToolkit.IsSecret(school) and "secret" or tostring(school)
+        local cast = predict.cast
+        local since = cast and cast.key == key and string.format("%+.2f s after your cast", now - cast.at)
+            or "no open cast"
+        local log = predict.avoidLog
+        log[#log + 1] = action .. " school " .. schoolText .. ", " .. since
+        if #log > AVOID_LOG then
+            table.remove(log, 1)
+        end
+    end
+
+    -- A mob that evades is resetting: the game clears its auras and lets
+    -- nothing land, in any school, so every DoT of yours on it goes, and a
+    -- cast that comes just after counts as avoided (EarlyAvoid).
+    local function OnEvade(key, now)
+        predict.evades = predict.evades + 1
+        if predict.cast and predict.cast.key == key then
+            predict.cast = nil
+        end
+        predict.avoided[key] = {at = now, school = false, evade = true}
+        if predict.mobs[key] then
+            Forget(key)
+            DrawGUID(key)
+        end
+    end
+
     -- The client shows a full resist as WOUND with the flag "RESIST" and
     -- amount 0 (CombatFeedback.lua, CombatFeedback_OnCombatEvent), so both
     -- that and the action RESIST count.
     local function OnUnitCombat(unit, action, flags, amount, school)
         if DyresToolkit.IsSecret(action) or type(action) ~= "string" then
+            return
+        end
+        if action == "EVADE" then
+            local key = Key(unit)
+            if key then
+                local now = GetTime()
+                NoteAvoid(key, action, school, now)
+                OnEvade(key, now)
+            end
             return
         end
         local avoid = SPELL_AVOIDS[action]
@@ -1250,6 +1297,7 @@ function DyresToolkit.CreateDotPredictor(spec)
         end
         local now = GetTime()
         if avoid then
+            NoteAvoid(key, action, school, now)
             if OnAvoid(key, school, now, wound) then
                 return
             end
@@ -1488,6 +1536,8 @@ function DyresToolkit.CreateDotPredictor(spec)
                 OUTCOME_WINDOW + Latency(), Latency(), predict.early)
             lines[#lines + 1] = string.format("Resists seen: as RESIST %d, as WOUND %d; WOUND flags hidden %d",
                 predict.resists.event, predict.resists.wound, predict.resists.hidden)
+            lines[#lines + 1] = string.format("Evades seen %d; last avoids: %s", predict.evades,
+                #predict.avoidLog > 0 and table.concat(predict.avoidLog, "; ") or "none")
         end
         local now, any = GetTime(), false
         for guid, mob in pairs(self.mobs) do

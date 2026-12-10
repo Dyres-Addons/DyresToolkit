@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.26.1
+### Fixes
+- On WoW: Forever, a DoT cast on a mob that is resetting (it shows "Evade") no longer leaves its damage-to-come block on the health bar. When a mob evades, every DoT of yours on it is cleared too, since the game removes them.
+
 ## 2.26.0
 ### Features
 - Druids can track Faerie Fire in Dyre's Debuff Tracker. It gets its own slot at the top of the DoT tracker, like a Warlock's curse, for both Faerie Fire and Faerie Fire (Feral), so you can see when it's about to drop. It does no damage, so it never counts toward DIES. Thanks to Gortmeister on CurseForge for the idea.

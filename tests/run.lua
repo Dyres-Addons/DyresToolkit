@@ -5618,6 +5618,55 @@ test("Forever: a resist in the DoT's school drops it; a melee avoid or another s
     equal(made:PredictedDamage("Creature-1"), 30)
 end)
 
+test("Forever: an evading (resetting) mob drops every DoT of yours, whatever the school", function()
+    local state = fixture()
+    hiddenWorld(state)
+    local made = predictor(state)
+    cast(state, "Grunt", 172, "Cast-1")
+    state.now = state.now + 2
+    cast(state, "Grunt", 348, "Cast-2")
+    equal(made:PredictedDamage("Creature-1"), 60, "Corruption and Immolate")
+    state.hit("target", "EVADE", nil, 1)
+    equal(made:PredictedDamage("Creature-1"), 0, "a physical-school evade still drops both")
+    equal(made.mobs["Creature-1"], nil)
+    -- A cast after the reset began: the evade comes after SUCCEEDED.
+    state.now = state.now + 2
+    cast(state, "Grunt", 172, "Cast-3")
+    state.hit("target", "EVADE", nil, SECRET)
+    equal(made:PredictedDamage("Creature-1"), 0, "a secret school too")
+    -- Or just before it.
+    state.now = state.now + 2
+    emit(state, "UNIT_SPELLCAST_SENT", "player", "Grunt", "Cast-4", 172)
+    state.hit("target", "EVADE", nil, SHADOW)
+    emit(state, "UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4", 172)
+    equal(made:PredictedDamage("Creature-1"), 0, "evaded before the cast's end")
+    -- Once the mob is back, a cast counts again.
+    state.now = state.now + 2
+    cast(state, "Grunt", 172, "Cast-5")
+    equal(made:PredictedDamage("Creature-1"), 40)
+    local lines = table.concat(made:DebugLines(), "|")
+    contains(lines, "Evades seen 3")
+    contains(lines, "EVADE school 1, +0.00 s after your cast; EVADE school secret, +0.00 s after your cast; "
+        .. "EVADE school 32, no open cast")
+end)
+test("Forever: /debug lists the last spell avoids with their school and time", function()
+    local state = fixture()
+    hiddenWorld(state)
+    local made = predictor(state)
+    contains(table.concat(made:DebugLines(), "|"), "Evades seen 0; last avoids: none")
+    cast(state, "Grunt", 172, "Cast-1")
+    state.now = state.now + 0.25
+    state.hit("target", "IMMUNE", nil, FIRE)
+    equal(made:PredictedDamage("Creature-1"), 40, "an immune in another school is not ours")
+    contains(table.concat(made:DebugLines(), "|"), "IMMUNE school 4, +0.25 s after your cast")
+    state.hit("target", "IMMUNE", nil, SHADOW)
+    equal(made:PredictedDamage("Creature-1"), 0, "an immune in its school drops it")
+    for _ = 1, 6 do
+        state.hit("target", "MISS", nil, SHADOW)
+    end
+    local lines = table.concat(made:DebugLines(), "|")
+    equal(select(2, lines:gsub("MISS school 32", "")), 5, "only the last 5")
+end)
 test("Forever: a resist that comes just before SUCCEEDED drops the DoT; an old one or another school does not", function()
     local state = fixture()
     hiddenWorld(state)

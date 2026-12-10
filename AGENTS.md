@@ -1343,6 +1343,18 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   nothing. `/ddt debug` shows "Resists seen: as RESIST n, as WOUND n; WOUND
   flags hidden n". Not checked in client: the events' real order and gap,
   and whether the flag is readable in combat.
+- Evades (unreleased; Dyre, 2026-12-10: DoTs cast on an "immune"/resetting
+  mob still drew the block). Before, EVADE was a spell avoid like the
+  others, so it dropped the DoT only in the DoT's school; an evade's school
+  is not known. Now UNIT_COMBAT action EVADE on a mob (`OnEvade`, any
+  school, also secret, any time) forgets every DoT of yours on it (a
+  resetting mob loses its auras and lets nothing land), clears the open
+  cast there, and keeps `predict.avoided[key].evade`, so a cast that ends
+  within EARLY_AVOID after it is dropped too. IMMUNE stays a school-matched
+  avoid. `/ddt debug` adds "Evades seen N; last avoids: <action> school
+  <mask or secret>, <+s after your cast | no open cast>" (the last
+  `AVOID_LOG` 5 spell avoids), so a test in client shows which action and
+  school a resetting mob really sends. Not checked in client.
 - Every class in DotPredict (the DDT class gate; lead-approved engine items
   3 and 5, plus what option a and the new data need; the file's head):
   a rank with no base gives no first guess (source "waiting") and a saved
