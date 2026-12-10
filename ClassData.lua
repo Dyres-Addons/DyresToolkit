@@ -260,6 +260,12 @@ DyresToolkit.ClassData = {
     },
     DRUID = {
         dots = {
+            -- A debuff you keep up, so first, as the Warlock's curse (Dyre,
+            -- 2026-12-09). No damage, so no family and no DIES share.
+            -- Faerie Fire, then Faerie Fire (Feral), Classic IDs
+            -- (Gortmeister on CurseForge, 2026-12-09).
+            {key = "faerie", label = "Faerie Fire", color = "ffff80e6", dot = true, cast = 770,
+                ids = {770, 778, 9749, 9907, 16857, 17390, 17391, 17392}},
             {key = "moonfire", label = "Moonfire", color = "ff9966ff", dot = true, cast = 8921, ids = IDs(MOONFIRE)},
             {key = "insect", label = "Insect Swarm", color = "ff99cc33", dot = true, cast = 5570,
                 ids = IDs(INSECT_SWARM)},
@@ -300,6 +306,8 @@ DyresToolkit.ClassData = {
             {ids = IDs(LACERATE), what = "Lacerate (Forever only): which ID the debuff shows, its duration, and its "
                 .. "tick interval (3 s assumed)"},
             {ids = {9007, 9824, 9826}, what = "Pounce Bleed's debuff IDs on Forever (Era's, from LCD, assumed)"},
+            {ids = {770, 16857}, what = "Faerie Fire and Faerie Fire (Feral) on Forever: the debuff IDs (Classic's "
+                .. "assumed) and the 40 s duration"},
             {ids = {8921, 5570, 339, 1822, 1079, 9005, 2637}, what = FOREVER_DURATIONS},
         },
     },

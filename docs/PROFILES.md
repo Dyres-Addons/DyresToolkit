@@ -38,10 +38,10 @@ Decisions (Dyre, 2026-11-15):
 
 What the player gets:
 
-- Each character has exactly one profile: its own, named "Name - Realm". A
+- Each character has exactly one profile: its own, named "First Last" on WoW: Forever or "Name - Realm" on Classic Era. A
   character with settings today keeps them, unchanged.
 - One Profile section, at the end of the Toolkit's page. Its header names
-  this character: "Profile: Name - Realm (Class)" (Dyre: not seeing it "is
+  this character: "Profile: First Last (Class)" (Dyre: not seeing it "is
   disconcerting").
 - **Copy settings from**: a dropdown with this character's own profile
   first ("(this character)"), chosen at first, then "Defaults" (a clean
@@ -63,7 +63,7 @@ What the player gets:
 - Live settings: each AddOn's own tables, as today. An AddOn without the
   Toolkit still works, nothing moves, and the minimum Toolkit version stays
   low (the rollout rule).
-- Profile copies: `DyresToolkitDB.profiles["Name - Realm"] = {class, seen,
+- Profile copies: `DyresToolkitDB.profiles[key] = {class, seen,
   parts = {[addon] = settings}, pending = {[addon] = settings}}`. Written at
   each AddOn's registration, after a copy or import, and at PLAYER_LOGOUT
   (the client writes SavedVariables after that event). This is the one

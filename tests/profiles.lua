@@ -149,7 +149,7 @@ local function ProfileFixture(extra)
             end
         end
         part.ok = state.toolkit.RegisterProfilePart({
-            addon = addon, title = opts.title, characterKeys = opts.characterKeys,
+            addon = addon, title = opts.title, characterKeys = opts.characterKeys, layout = opts.layout,
             current = function() return part.live end,
             sanitize = opts.sanitize or function(settings) return settings end,
             refresh = refresh,
@@ -595,13 +595,13 @@ test("profiles: the Profile section names this character and works through popup
     -- 2.16.0: the Profile section comes last, after the link to Dyre's Threat
     -- and Combat Tools (Core.lua); its header names this character.
     local tail = {}
-    for index = #state.page - 7, #state.page do
+    for index = #state.page - 8, #state.page do
         local entry = state.page[index]
         tail[#tail + 1] = type(entry) == "table" and tostring(entry.name) or tostring(entry)
     end
     equal(table.concat(tail, ","), "Threat and Combat Tools,## Profile: Dyre - Forever (WARRIOR),DYRE_PROFILE_ACTIVE,New profile,"
         .. "Delete profile,"
-        .. "DYRE_PROFILE_SOURCE,Export profile,Import profile")
+        .. "DYRE_PROFILE_SOURCE,DYRE_PROFILE_LAYOUT_SOURCE,Export profile,Import profile")
     local source = state.settings.DYRE_PROFILE_SOURCE
     -- Copy sits at the right of the dropdown, on its row (no row of its own).
     equal(state.button("Copy the choice above"), nil)
@@ -706,4 +706,136 @@ test("profiles: the Profile section names this character and works through popup
     state.button("Export profile").click()
     equal(#state.popups, shown)
     contains(state.messages[#state.messages], "out of combat")
+end)
+
+-- "Copy layout from" (2.26.0; Dyre, 2026-12-08: "an option to just copy the
+-- layout/positioning and sizes of our objects"). A stand-in widget: the
+-- fields Profiles.lua reads from a Toolkit widget.
+local function FakeWidget(store, sizes)
+    local order = sizes or {"scale"}
+    local keys = {position = "position"}
+    for _, name in ipairs(order) do keys[name] = name end
+    return {dyre = {store = store, keys = keys, sizes = {order = order}}}
+end
+
+test("profiles: Copy layout copies widget places, sizes, orientation, and listed paths only", function()
+    local account = {profiles = {["Alt - Forever"] = {class = "Mage", parts = {DyresCombatTools = {
+        threatMode = "dps", petTaunt = false, plateX = 7, plateY = -3,
+        swing = {theme = "minimal", frame = {scale = 150, width = 300, opacity = 40, orientation = "vertical",
+            position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 900, y = 300}}},
+        bar = {scale = 80},
+    }}}}}
+    local state = ProfileFixture({noCombat = true, account = account})
+    local live = {threatMode = "tank", petTaunt = true, plateX = -20, plateY = 0, secret = {plateX = 1},
+        swing = {theme = "tactical", frame = {scale = 100, width = 220, opacity = 100,
+            position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 1066, y = 394}}},
+        bar = {scale = 100, position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 1062, y = 1170}}}
+    local frame, position = live.swing.frame, live.swing.frame.position
+    local part = state.part("DyresCombatTools", live, {sanitize = CombatSanitize,
+        layout = {{"plateX"}, {"plateY"}, {"secret", "plateX"}, {"bad", {}}, "junk"},
+        characterKeys = {"secret"}})
+    equal(state.toolkit.PROFILE_LAYOUT_VERSION, 1)
+    local widgets = {FakeWidget(live.swing.frame, {"scale", "width", "opacity"}), FakeWidget(live.bar)}
+    state.toolkit.Widgets = function(addon) return addon == "DyresCombatTools" and widgets or {} end
+    local ok, reload = state.profile:CopyLayoutFrom("Alt - Forever")
+    equal(ok, true)
+    equal(#reload, 0)
+    equal(part.refreshes, 1, "applied live")
+    -- The widgets' places and sizes, in the same tables.
+    equal(live.swing.frame, frame)
+    equal(frame.position, position)
+    equal(position.x, 900)
+    equal(frame.scale, 150)
+    equal(frame.width, 300)
+    equal(frame.orientation, "vertical")
+    equal(frame.opacity, 100, "opacity is not layout")
+    equal(live.bar.scale, 80)
+    equal(live.bar.position, nil, "missing in the source: back to the default place")
+    -- The part's own layout paths; the rest stays.
+    equal(live.plateX, 7)
+    equal(live.plateY, -3)
+    equal(live.secret.plateX, 1, "a per-character key is never written")
+    equal(live.threatMode, "tank")
+    equal(live.petTaunt, true)
+    equal(live.swing.theme, "tactical")
+    local entry = account.profiles["Dyre - Forever"]
+    equal(entry.parts.DyresCombatTools.plateX, 7, "the profile follows")
+    equal(entry.parts.DyresCombatTools.threatMode, "tank")
+end)
+
+test("profiles: Copy layout from Defaults, from a named profile, and its refusals", function()
+    local state = ProfileFixture({noCombat = true})
+    local live = {threatMode = "tank", plateX = 12, frame = {scale = 140, position = {x = 5}}}
+    local part = state.part("DyresCombatTools", live, {layout = {{"plateX"}}, sanitize = function(settings)
+        settings = CombatSanitize(settings)
+        if type(settings.plateX) ~= "number" then settings.plateX = -20 end
+        settings.frame = type(settings.frame) == "table" and settings.frame or {}
+        if type(settings.frame.scale) ~= "number" then settings.frame.scale = 100 end
+        return settings
+    end})
+    state.toolkit.Widgets = function(addon) return addon == "DyresCombatTools" and {FakeWidget(live.frame)} or {} end
+    local ok = state.profile:CopyLayoutFrom(state.toolkit.PROFILE_DEFAULTS)
+    equal(ok, true)
+    equal(live.plateX, -20, "Defaults: the owner's default")
+    equal(live.frame.scale, 100)
+    equal(live.frame.position, nil, "the default place")
+    equal(live.threatMode, "tank", "settings stay")
+    equal(part.refreshes, 1)
+    -- A named profile as the source.
+    state.env.DyresToolkitDB.named = {Raid = {parts = {DyresCombatTools = {threatMode = "dps", plateX = 33,
+        frame = {scale = 90}}}}}
+    ok = state.profile:CopyLayoutFrom(state.ns.PROFILE_NAMED_KEY .. "Raid")
+    equal(ok, true)
+    equal(live.plateX, 33)
+    equal(live.frame.scale, 90)
+    equal(live.threatMode, "tank")
+    -- Refusals.
+    local why
+    ok, why = state.profile:CopyLayoutFrom("Nobody - Forever")
+    equal(ok, nil)
+    contains(why, "not saved")
+    state.combat = true
+    ok, why = state.profile:CopyLayoutFrom(state.toolkit.PROFILE_DEFAULTS)
+    equal(ok, nil)
+    contains(why, "out of combat")
+    state.combat = false
+    local bare = ProfileFixture({noCombat = true})
+    bare.part("DyresSounds", {volume = 5})
+    bare.toolkit.Widgets = function() return {} end
+    ok, why = bare.profile:CopyLayoutFrom(bare.toolkit.PROFILE_DEFAULTS)
+    equal(ok, nil)
+    contains(why, "no layout")
+end)
+
+test("profiles: the Copy layout row asks first, then copies only the layout", function()
+    local account = {profiles = {["Alt - Forever"] = {class = "Mage", parts = {DyresCombatTools = {
+        threatMode = "dps", plateX = 9}}}}}
+    local state = ProfileFixture({noCombat = true, account = account})
+    local live = {threatMode = "tank", plateX = -20}
+    state.part("DyresCombatTools", live, {layout = {{"plateX"}}, sanitize = CombatSanitize})
+    local source = state.settings.DYRE_PROFILE_LAYOUT_SOURCE
+    equal(source.name, "Copy layout from")
+    contains(source.tooltip, "where your frames are")
+    equal(source:GetValue(), "Dyre - Forever", "this character first")
+    local row = state.env.CreateFrame("Frame")
+    row.Control = {Dropdown = {}, IncrementButton = {}}
+    source.initializer:InitFrame(row)
+    local copy
+    for _, frame in ipairs(state.frames) do
+        if frame.parent == row and frame.template == "UIPanelButtonTemplate" then copy = frame end
+    end
+    equal(copy.text, "Copy")
+    equal(copy.isEnabled, false, "grey while this character is chosen")
+    source:SetValue("Alt - Forever")
+    equal(copy.isEnabled, true)
+    copy:GetScript("OnClick")(copy)
+    local popup = state.popups[#state.popups]
+    equal(popup.which, "DYRE_PROFILE_COPY_LAYOUT")
+    contains(popup.text, "Copy the layout of Alt - Forever (Mage)")
+    contains(popup.text, "Your other settings stay")
+    equal(live.plateX, -20, "nothing until accepted")
+    Accept(state, "DYRE_PROFILE_COPY_LAYOUT")
+    equal(live.plateX, 9)
+    equal(live.threatMode, "tank")
+    contains(state.messages[#state.messages], "Layout copied (changed: DyresCombatTools 1).", "says what it changed")
 end)

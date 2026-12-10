@@ -4,6 +4,14 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.26.0
+### Features
+- Druids can track Faerie Fire in Dyre's Debuff Tracker. It gets its own slot at the top of the DoT tracker, like a Warlock's curse, for both Faerie Fire and Faerie Fire (Feral), so you can see when it's about to drop. It does no damage, so it never counts toward DIES. Thanks to Gortmeister on CurseForge for the idea.
+- New **Copy layout from** row in the Profile section. It copies only where your frames are and how big they are from another character, a named profile, or Defaults, and leaves the rest of your settings alone. So you can set up your screen once and use it on every character, while each class keeps its own sounds, switches, and colors. Pick Defaults to put every frame back where it started.
+
+### Fixes
+- On WoW: Forever, your profile is now saved under your first and last name, like "Dyre Shadow". Before, characters with the same first name could share one profile or show up twice in the copy lists. Your settings move over by themselves the next time you log in on each character. On Classic Era, profiles still use your name and realm.
+
 ## 2.25.2
 ### Fixes
 - While frames are unlocked, the DoT tracker's panels now show at full opacity with a gold outline and their names, whatever their opacity and border settings are. Before, a tracker set to 0 opacity and 0 border was nearly invisible while unlocked, so you couldn't find it to move it. Lock frames again and your settings come right back.

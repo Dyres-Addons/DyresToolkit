@@ -6733,82 +6733,76 @@ test("proc cues 2.16.0: a usable proc counts as known by name when only a higher
     equal(handle.Usable("revenge"), "full")
 end)
 
--- 2.16.0, a CurseForge player's report (2026-11-27): on Forever
--- GetRealmName() gave "", so the profile had no key and import refused.
--- 2.19.0, Dyre's client: UnitFullName's second value is the surname on
--- Forever, so it is never the realm ("Why does Locus have 2 profiles?").
-test("profiles 2.19.0: the character key never uses the surname and never changes once kept", function()
+-- 2.26.0 (Dyre, 2026-12-09: "make sure every name either takes first-name +
+-- last-name (forever), or name + realm (classic)"): on Forever UnitName's
+-- second value is the surname, so the key is "First Last"; old keys of this
+-- character move to it, by class.
+test("profiles 2.26.0: on Forever the key is first and last name, and this character's old entry moves to it", function()
     local state = fixture()
     local env, key = state.env, state.ns.CharacterKey
-    env.DyresToolkitCharDB = nil
-    env.UnitName = function() return "Dyre" end
-    env.UnitClass = function() return "Paladin", "PALADIN" end
-    env.GetRealmName = function() return "Forever" end
-    equal(key(), "Dyre - Forever", "a named realm: the same key as before")
-    env.GetRealmName = function() return "" end
-    env.UnitFullName = function() return "Dyre", "Straytes" end
-    equal(key(), "Dyre", "blank realm: never the surname")
-    env.GetNormalizedRealmName = function() return "ForeverNorm" end
-    equal(key(), "Dyre - ForeverNorm", "then the normalized realm")
-    env.GetNormalizedRealmName = function() return "" end
-    env.GetRealmName, env.UnitFullName, env.GetNormalizedRealmName = nil, nil, nil
-    equal(key(), "Dyre", "without the realm functions too")
-    env.UnitName = function() return "" end
-    equal(key(), nil, "no name yet: not ready")
-    -- Kept in the character's own table: it never changes after that.
-    env.UnitName = function() return "Dyre" end
-    env.GetRealmName = function() return "CAMWOW" end
-    env.DyresToolkitCharDB = {}
-    equal(key(), "Dyre - CAMWOW")
-    equal(env.DyresToolkitCharDB.profileKey, "Dyre - CAMWOW")
-    env.GetRealmName = function() return "" end
-    equal(key(), "Dyre - CAMWOW", "the kept key, though the realm is blank now")
-end)
-
-test("profiles 2.19.0: with no realm, the saved profile of this name and class is found, the surname one folded in", function()
-    local state = fixture()
-    local env, key = state.env, state.ns.CharacterKey
-    env.UnitName = function() return "Locus" end
-    env.UnitClass = function() return "Warlock", "WARLOCK" end
-    env.GetRealmName = function() return "" end
-    env.GetNormalizedRealmName = nil
-    env.UnitFullName = function() return "Locus", "Stormshadow" end
+    env.UnitName = function() return "Dyre", "Shadow" end
+    env.UnitClass = function() return "Priest", "PRIEST" end
+    env.GetRealmName = function() return "CAMWOW US1 Realm 5 PvE" end
     local profiles = {
+        ["Dyre"] = {class = "Priest", seen = 50, parts = {DyresToolkit = {priest = true}}},
+        ["Dyre - CAMWOW US1 Realm 5 PvE"] = {class = "Paladin", seen = 40, parts = {DyresToolkit = {paladin = true}}},
+    }
+    state.ns.db.profiles = profiles
+    env.DyresToolkitCharDB = {profileKey = "Dyre"}
+    equal(key(), "Dyre Shadow")
+    equal(profiles["Dyre Shadow"].parts.DyresToolkit.priest, true, "the Priest's own entry moved")
+    equal(profiles["Dyre"], nil)
+    assert(profiles["Dyre - CAMWOW US1 Realm 5 PvE"], "another class's entry stays for its character")
+    equal(env.DyresToolkitCharDB.profileKey, "Dyre Shadow", "kept")
+    -- The Paladin, who pinned the realm key, takes it at its own login.
+    env.UnitName = function() return "Dyre", "Stryates" end
+    env.UnitClass = function() return "Paladin", "PALADIN" end
+    env.DyresToolkitCharDB = {profileKey = "Dyre - CAMWOW US1 Realm 5 PvE"}
+    equal(key(), "Dyre Stryates")
+    equal(profiles["Dyre Stryates"].parts.DyresToolkit.paladin, true)
+    equal(profiles["Dyre - CAMWOW US1 Realm 5 PvE"], nil)
+    -- A third Dyre with nothing saved starts fresh, taking no one's entry.
+    env.UnitName = function() return "Dyre", "Straytes" end
+    env.UnitClass = function() return "Warlock", "WARLOCK" end
+    env.DyresToolkitCharDB = {}
+    equal(key(), "Dyre Straytes")
+    equal(profiles["Dyre Straytes"], nil)
+    -- 2.16.0's "Name - Surname" entry and the realm entry: the newer wins.
+    local profiles2 = {
         ["Locus - CAMWOW"] = {class = "Warlock", seen = 10, parts = {DyresToolkit = {old = true}}},
         ["Locus - Stormshadow"] = {class = "Warlock", seen = 20, parts = {DyresToolkit = {new = true}}},
         ["Locus - Elsewhere"] = {class = "Mage", seen = 5, parts = {}},
     }
-    state.ns.db.profiles = profiles
+    state.ns.db.profiles = profiles2
+    env.UnitName = function() return "Locus", "Stormshadow" end
+    env.GetRealmName = function() return "CAMWOW" end
     env.DyresToolkitCharDB = {}
-    equal(key(), "Locus - CAMWOW", "the realm key, not the surname one, not another class")
-    equal(profiles["Locus - Stormshadow"], nil, "the surname entry is folded in")
-    equal(profiles["Locus - CAMWOW"].parts.DyresToolkit.new, true, "the newer settings win")
-    equal(env.DyresToolkitCharDB.profileKey, "Locus - CAMWOW")
-    -- The older surname entry loses to a newer kept one.
-    local state2 = fixture()
-    local env2 = state2.env
-    env2.UnitName = function() return "Drow" end
-    env2.UnitClass = function() return "Mage", "MAGE" end
-    env2.GetRealmName = function() return "CAMWOW" end
-    env2.UnitFullName = function() return "Drow", "Hatefyre" end
-    local profiles2 = {
-        ["Drow - CAMWOW"] = {class = "Mage", seen = 30, parts = {DyresToolkit = {keep = true}}},
-        ["Drow - Hatefyre"] = {class = "Mage", seen = 20, parts = {DyresToolkit = {old = true}}},
-    }
-    state2.ns.db.profiles = profiles2
-    env2.DyresToolkitCharDB = {}
-    equal(state2.ns.CharacterKey(), "Drow - CAMWOW")
-    equal(profiles2["Drow - Hatefyre"], nil)
-    equal(profiles2["Drow - CAMWOW"].parts.DyresToolkit.keep, true, "the newer one stays")
-    -- Two saved profiles of this name and class: the name alone, no guess.
-    local state3 = fixture()
-    local env3 = state3.env
-    env3.UnitName = function() return "Ayre" end
-    env3.UnitClass = function() return "Hunter", "HUNTER" end
-    env3.GetRealmName, env3.GetNormalizedRealmName, env3.UnitFullName = nil, nil, nil
-    state3.ns.db.profiles = {["Ayre - A"] = {class = "Hunter"}, ["Ayre - B"] = {class = "Hunter"}}
-    env3.DyresToolkitCharDB = {}
-    equal(state3.ns.CharacterKey(), "Ayre")
+    equal(key(), "Locus Stormshadow")
+    equal(profiles2["Locus Stormshadow"].parts.DyresToolkit.new, true, "the newer settings win")
+    equal(profiles2["Locus - CAMWOW"], nil)
+    equal(profiles2["Locus - Stormshadow"], nil)
+    assert(profiles2["Locus - Elsewhere"], "another class stays")
+end)
+
+test("profiles 2.26.0: on Classic Era the key is name and realm, kept once made", function()
+    local state = fixture()
+    local env, key = state.env, state.ns.CharacterKey
+    env.DyresToolkitCharDB = {}
+    env.UnitName = function() return "Dyre" end
+    env.UnitClass = function() return "Paladin", "PALADIN" end
+    env.GetRealmName = function() return "Whitemane" end
+    equal(key(), "Dyre - Whitemane")
+    equal(env.DyresToolkitCharDB.profileKey, "Dyre - Whitemane")
+    env.GetRealmName = function() return "" end
+    equal(key(), "Dyre - Whitemane", "the kept key, though the realm is blank now")
+    env.DyresToolkitCharDB = {}
+    env.GetNormalizedRealmName = function() return "WhitemaneNorm" end
+    equal(key(), "Dyre - WhitemaneNorm", "then the normalized realm")
+    env.DyresToolkitCharDB = {}
+    env.GetRealmName, env.GetNormalizedRealmName = nil, nil
+    equal(key(), nil, "no realm yet: not ready, never the name alone")
+    env.UnitName = function() return "" end
+    equal(key(), nil, "no name yet: not ready")
 end)
 
 test("proc cues: a stacking proc's right arc sits in the game's stack gate, and a stack added plays", function()

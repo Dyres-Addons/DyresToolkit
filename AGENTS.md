@@ -26,6 +26,15 @@ and `/dyretoolkit`; chat prefix `Dyre:`. ("DTF" was dropped: crude slang.)
 
 - Smaller single-purpose AddOns, not one pack. The toolkit gives them one
   layout mode, one minimap button, and one settings home.
+- Character names (Dyre, 2026-12-09: "Every character has 2 names, a first
+  name and a last name. Everyone on the same ruleset is on one server, there
+  are no longer any such things as realms ... make sure every name either
+  takes first-name + last-name (forever), or name + realm (classic)"). Every
+  key, match, self check, and whisper uses both parts: on Forever
+  UnitName's second value is the last name; on Classic Era it is the realm
+  (nil for your own realm). Never a first name alone as a character's
+  identity; check yourself by unit (`UnitIsUnit`) where a unit exists.
+  Showing a first name to the player is fine.
 - Every Dyre's AddOn with frames or settings lists the toolkit as a CurseForge
   required dependency and as `## OptionalDeps: DyresToolkit` in its TOC (never
   `## Dependencies`, which stops it loading when the toolkit is missing).
@@ -513,17 +522,23 @@ has this exception: the profile copies live in DyresToolkitDB.profiles.
   with no refresh. `ProfileParts()`. The profile (`ns.profile`): `Key`,
   `Others`, `Label`, `CopyFrom(key or PROFILE_DEFAULTS)`, `Export`,
   `Import(text)`, `Snapshot`, `Apply`.
-- The key (`ns.CharacterKey`): kept in `DyresToolkitCharDB.profileKey` once
-  made, so it never changes (2.19.0; Dyre, 2026-11-27: "Why does Locus have
-  2 profiles?"). Made from GetRealmName(), else GetNormalizedRealmName();
-  with neither, the one saved profile of this name and class, else the name
-  alone. Never UnitFullName's second value: on Forever it is the surname
-  ("Locus Stormshadow"); 2.16.0 used it (vanquishu, CurseForge: GetRealmName()
-  gave ""), which split characters into "Locus - <realm>" and "Locus -
-  Stormshadow". That surname entry is folded into the kept key at the
-  character's next login (the newer `seen` wins). Nil only while the name is
-  not readable.
-- Storage: `DyresToolkitDB.profiles["Name - Realm"] = {class, seen, parts =
+- The key (`ns.CharacterKey`; 2.26.0, Dyre, 2026-12-09: "Every character
+  has 2 names, a first name and a last name. Everyone on the same ruleset is
+  on one server, there are no longer any such things as realms ... make sure
+  every name either takes first-name + last-name (forever), or name + realm
+  (classic)"). A family rule: never key or match a character by first name
+  alone. On Forever UnitName("player")'s second value is the surname, so the
+  key is "First Last"; on Classic Era (no second value for yourself) it is
+  "Name - Realm" (GetRealmName(), else GetNormalizedRealmName(); nil until
+  one is readable). Kept in `DyresToolkitCharDB.profileKey`. History: 2.16.0
+  to 2.25.x keyed Forever characters "Name - <ruleset realm>", "Name" (no
+  realm readable), or "Name - Surname", so every "Dyre" shared one key (found
+  2026-12-09: the Priest was "Dyre" and a Paladin "Dyre - CAMWOW US1 Realm 5
+  PvE"). The first "First Last" key adopts this character's old entries (its
+  pinned key, name - realm, name - surname, name alone), each only when the
+  entry's class is this character's, the newest `seen` winning; another
+  class's entry stays for its own character.
+- Storage: `DyresToolkitDB.profiles[key] = {class, seen, parts =
   {[addon] = settings}, pending = {[addon] = settings}}`, written at each
   registration, after a copy or import, and at PLAYER_LOGOUT. A part of an
   AddOn not loaded now stays; a copied or imported part for it waits in
@@ -546,7 +561,7 @@ has this exception: the profile copies live in DyresToolkitDB.profiles.
   then RefreshThreat, RefreshBar, ApplyMarkerOrder, ApplyPullDisplay, and
   CheckPetTaunt.
 - `ns.AddProfileSettings(category, layout)`, the toolkit's page only: a
-  header "Profile: Name - Realm (Class)" (Dyre: not seeing this character
+  header "Profile: First Last (Class)" (Dyre: not seeing this character
   "is disconcerting"), "Copy settings from" (this character first, marked
   "(this character)" and chosen at first, then Defaults, then the others,
   with class; Copy grey while this character is chosen, Dyre, 2026-11-15)
@@ -582,6 +597,39 @@ the active profile gets every Snapshot; a named part loads at registration
 over `pending`; a named profile is also a "Copy settings from" source. The
 test build's `DyresToolkitDB.shared` becomes the profile "Shared". No
 dependent change is needed. Not checked in client yet.
+
+### Copy layout (unreleased, 2.26.0; Dyre, 2026-12-08)
+
+Dyre: "on the profiles section of the toolkit, have an option to just copy
+the layout/positioning and sizes of our objects, so users can share layouts
+but configure the rest of their stuff tuned to each class"; the lead's
+design, approved ("yes, include it", grow direction counted as layout).
+Profiles.lua; `PROFILE_LAYOUT_VERSION` 1 is the flag.
+
+- A part's layout paths (`ns.LayoutPaths(part)`): for each Toolkit widget
+  of its AddOn (`DyresToolkit.Widgets(addon)`), the path to the widget's
+  store inside the part's live table, found by identity (`FindPath`, at
+  most `LAYOUT_DEPTH` 6 tables deep), plus its position key, every size key
+  but opacity (`LAYOUT_SKIP`), and "orientation"; then the part's own
+  `layout` from `RegisterProfilePart` (a list of paths, each a list of
+  string or number keys; bad entries are ignored). A path under a
+  `characterKeys` key is never used. Widgets need no change in their AddOn;
+  anything placed another way (RegisterMovable frames such as DDT's tracker
+  panels, offsets such as DCT's nameplate label, DDT's grow direction) needs
+  the AddOn's `layout` list, in its own release 24 h after the Toolkit.
+- `Profile:CopyLayoutFrom(key)` (a character, a named profile with
+  `PROFILE_NAMED_KEY`, or `PROFILE_DEFAULTS`) and `Profile:ApplyLayout`:
+  never in combat. For each loaded part with layout paths, a copy of the
+  live settings (no characterKeys) gets the source's value at each path
+  (Defaults: the part's `sanitize({})`), nil where the source has none, so
+  the frame goes to its default place; then `Apply` as for a copy: repaired
+  by the owner, all or nothing, written in place, refreshed, NotifyUpdate.
+  Parts of AddOns not loaded here are left alone. No layout path at all:
+  "There is no layout to copy from that choice."
+- The row "Copy layout from" (`DYRE_PROFILE_LAYOUT_SOURCE`) after "Copy
+  settings from", the same list (`Options`, `ValidSource`), a Copy button on
+  the row (`AttachRowButton`), grey while this character is chosen; popup
+  `DYRE_PROFILE_COPY_LAYOUT`; "Layout copied." Not checked in client.
 
 ### Proc cues (unreleased, 2.11.0; Dyre, 2026-11-18)
 
