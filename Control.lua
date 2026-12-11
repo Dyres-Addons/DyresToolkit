@@ -98,7 +98,9 @@ end
 --   spells     control spell defs (ClassData's `control`)
 --   macros     macro defs (ClassData's `macros`), or false for none
 --   store      the owner's saved table: enabled, plateTimers, macros (false
---              turns each off), markers ({[key] = index})
+--              turns each off), markers ({[key] = index}), sticky ({[key] =
+--              true or false}: the macro keeps its focus or moves it on each
+--              press; MacroKey(def) is the key, MacroSticky(def) the default)
 --   markerFor  function(key) -> marker index, instead of store.markers
 --   names      {row = prefix or {exact names}, click = prefix or {...},
 --              focus = the Focus box's name (optional)}
@@ -1024,8 +1026,14 @@ function DyresToolkit.CreateControlTracker(spec)
         if def.petFamily then
             condition = (condition or "") .. DyresToolkit.PetFamilyCondition()
         end
+        -- store.sticky[key] (2.27.0): true or false picks the focus form; nil keeps the def's own.
+        local key = DyresToolkit.MacroKey(def)
+        local sticky
+        if key and type(store.sticky) == "table" and type(store.sticky[key]) == "boolean" then
+            sticky = store.sticky[key]
+        end
         return DyresToolkit.FocusCastMacro({spell = def.spell, marker = def.marker and Marker(def.marker) or nil,
-            condition = condition, shift = def.shift, untargeted = control and control.untargeted})
+            condition = condition, shift = def.shift, sticky = sticky, untargeted = control and control.untargeted})
     end
 
     -- Out of combat only, and only while this AddOn owns the class's macros

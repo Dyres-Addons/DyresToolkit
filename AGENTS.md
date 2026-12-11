@@ -934,6 +934,22 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
   form changes only its `/use`. Lengths: "Polymorph: Turtle" with marker 8
   is 193 with focus, 236 with the Era chain (no /clearfocus there; with it,
   267, over the 255 limit); tests/run.lua checks every control macro fits.
+  Sticky focus (2.27.0; Dyre, 2026-12-11: "Sticky CC focus", per spell,
+  after a second new Mage, 100bucksyo on CurseForge, found the Polymorph
+  macro "will keep trying to sheep the previous target"): `FocusCastMacro`
+  `sticky` true gives the keep-the-focus form; false its mirror (Dyre,
+  2026-12-11: "Yes, make it symmetric"): `/use [mod:shift,@focus,harm,
+  nodead][btn:2,@focus,harm,nodead] Spell`, `/stopmacro [mod:shift][btn:2]`,
+  `/focus [@mouseover,harm,nodead][harm,nodead]`, the marker on the focus,
+  `/use [@focus,harm,nodead] Spell`. Shift or right-click recasts on the
+  focus; a plain press moves it (with no mob under the mouse and no enemy
+  target it stays, so a press recasts). No `nobtn:2`: not checked in client.
+  This replaced WTF 1.4.1's Fear form, whose Shift cast on your target and
+  kept the focus. nil is `not shift`. `MacroKey(def)` (`known`, else `key`: Seduction's def has `key =
+  "seduction"`, `label = "Seduction"`), `MacroSticky(def)` (`not shift`),
+  `STICKY_FOCUS_VERSION = 1`. The control engine reads `store.sticky[key]`
+  (only a boolean counts). Defaults (Dyre): Fear off, it hits several mobs;
+  Polymorph and the rest on, single-target and long.
   Other languages (2.11.1, a localization audit, 2026-11-20; Dyre: "Yes,
   fix all three"): a body is bytes, and a Cyrillic or Chinese name takes 2
   or 3 a letter (Shackle Undead in Russian made 268). `FocusCastMacro`

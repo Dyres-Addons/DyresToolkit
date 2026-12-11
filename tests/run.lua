@@ -2963,18 +2963,58 @@ test("PetFamilyCondition: the pet's family as the client names it, else nothing"
     equal(toolkit.PetFamilyCondition(), "", "a character a condition cannot hold")
 end)
 
-test("FocusCastMacro writes WTF 1.4.1's Fear macro: Shift keeps your focus", function()
+test("FocusCastMacro writes the Fear macro: a press moves your focus, Shift or right-click recasts on it", function()
     local state = fixture()
     local toolkit = state.toolkit
     macroSpells(state, true)
     equal(toolkit.FocusCastMacro({spell = 5782, shift = true}), "#showtooltip Fear\n"
-        .. "/focus [nomod:shift,@mouseover,harm,nodead][nomod:shift,harm,nodead]\n"
-        .. "/use [mod:shift,@mouseover,harm,nodead][mod:shift,harm,nodead][@focus,harm,nodead] Fear")
+        .. "/use [mod:shift,@focus,harm,nodead][btn:2,@focus,harm,nodead] Fear\n"
+        .. "/stopmacro [mod:shift][btn:2]\n"
+        .. "/focus [@mouseover,harm,nodead][harm,nodead]\n"
+        .. "/use [@focus,harm,nodead] Fear")
     macroSpells(state, false)
-    equal(toolkit.FocusCastMacro({spell = 5782, shift = true, marker = 8}), "#showtooltip Fear\n"
-        .. "/focus [nomod:shift,@mouseover,harm,nodead][nomod:shift,harm,nodead]\n"
-        .. "/use [mod:shift,@mouseover,harm,nodead][mod:shift,harm,nodead][@focus,harm,nodead]"
-        .. "[@mouseover,harm,nodead][harm,nodead] Fear", "no marker in the Shift form")
+    equal(toolkit.FocusCastMacro({spell = 5782, shift = true}), "#showtooltip Fear\n"
+        .. "/focus [@mouseover,harm,nodead][harm,nodead]\n"
+        .. "/use [@focus,harm,nodead][@mouseover,harm,nodead][harm,nodead] Fear", "Era: the chain, no recast")
+end)
+
+test("FocusCastMacro sticky: each spell can keep its focus or move it on every press (2.27.0)", function()
+    local state = fixture()
+    local toolkit = state.toolkit
+    macroSpells(state, true)
+    equal(toolkit.STICKY_FOCUS_VERSION, 1)
+    equal(toolkit.FocusCastMacro({spell = 118, marker = 5, sticky = false}), "#showtooltip Polymorph\n"
+        .. "/use [mod:shift,@focus,harm,nodead][btn:2,@focus,harm,nodead] Polymorph\n"
+        .. "/stopmacro [mod:shift][btn:2]\n"
+        .. "/focus [@mouseover,harm,nodead][harm,nodead]\n"
+        .. "/tm [@focus,harm,nodead] !5\n"
+        .. "/use [@focus,harm,nodead] Polymorph",
+        "not sticky: the mirror, with the marker on the focus")
+    equal(toolkit.FocusCastMacro({spell = 6358, condition = ",pet:Succubus", sticky = false}):match("^[^\n]*\n([^\n]*)"),
+        "/use [mod:shift,@focus,harm,nodead,pet:Succubus][btn:2,@focus,harm,nodead,pet:Succubus] Seduction",
+        "the pet condition in the recast")
+    equal(toolkit.FocusCastMacro({spell = 118, marker = 5, sticky = true}),
+        toolkit.FocusCastMacro({spell = 118, marker = 5}), "sticky is Polymorph's default")
+    equal(toolkit.FocusCastMacro({spell = 5782, shift = true, sticky = true}), "#showtooltip Fear\n"
+        .. "/clearfocus [mod:shift][btn:2]\n"
+        .. "/focus [@mouseover,harm,nodead][@focus,noharm][@focus,dead]\n"
+        .. "/use [@focus,harm,nodead] Fear", "a sticky Fear")
+    equal(toolkit.FocusCastMacro({spell = 5782, shift = true, sticky = false}),
+        toolkit.FocusCastMacro({spell = 5782, shift = true}), "not sticky is Fear's default")
+    equal(toolkit.MacroKey({known = "polymorph"}), "polymorph")
+    equal(toolkit.MacroKey({key = "seduction"}), "seduction")
+    equal(toolkit.MacroKey(nil), nil)
+    equal(toolkit.MacroSticky({shift = true}), false)
+    equal(toolkit.MacroSticky({}), true)
+    for _, works in ipairs({true, false}) do
+        macroSpells(state, works)
+        for _, spell in ipairs({"Polymorph: Turtle", "Shackle Undead", "Hibernate", "Sap", "Repentance", 710, 118}) do
+            for _, sticky in ipairs({true, false}) do
+                local body = toolkit.FocusCastMacro({spell = spell, marker = 8, sticky = sticky})
+                assert(body and #body <= 255, tostring(spell) .. " is " .. tostring(body and #body))
+            end
+        end
+    end
 end)
 
 test("FocusCastMacro writes MTF 1.2.3's Polymorph macro once focus works; untargeted and unknown spells", function()
@@ -4026,6 +4066,28 @@ test("Howl of Terror only announces; announcements need the announce kind", func
     advance(state, 5)
     emit(state, "UNIT_SPELLCAST_SENT", "player", "", "c2", 5484)
     equal(#state.sent, 1, "another AddOn owns it: said once")
+end)
+
+test("the control macros follow store.sticky for each spell, and keep each default without it", function()
+    local state = fixture()
+    controlWorld(state)
+    state.focusWorks(true)
+    local tracker, store = warlockTracker(state)
+    local function Body(name)
+        for _, macro in ipairs(state.macros) do
+            if macro.name == name then return macro.body end
+        end
+    end
+    local toolkit = state.toolkit
+    equal(Body("! Banish"), toolkit.FocusCastMacro({spell = 710, marker = 5}), "no sticky table: Banish keeps its focus")
+    equal(Body("! Fear"), toolkit.FocusCastMacro({spell = 5782, shift = true}), "and Fear moves it")
+    store.sticky = {banish = false, fear = true}
+    tracker:ApplyMacros()
+    equal(Body("! Banish"), toolkit.FocusCastMacro({spell = 710, marker = 5, sticky = false}))
+    equal(Body("! Fear"), toolkit.FocusCastMacro({spell = 5782, sticky = true}))
+    store.sticky = {banish = "yes"}
+    tracker:ApplyMacros()
+    equal(Body("! Banish"), toolkit.FocusCastMacro({spell = 710, marker = 5}), "a bad value: the default")
 end)
 
 test("the control macros: WTF's text, written only while known, owned, and out of combat", function()

@@ -197,9 +197,16 @@ end
 -- does not rely on the focus.
 local CLEAR_LINE = "/clearfocus [mod:shift][btn:2]"
 local FOCUS_LINE = "/focus [@mouseover,harm,nodead][@focus,noharm][@focus,dead]"
--- shift: without Shift, the mob under the mouse, else your target, becomes the focus.
-local SHIFT_FOCUS_LINE = "/focus [nomod:shift,@mouseover,harm,nodead][nomod:shift,harm,nodead]"
-local SHIFT_CAST = "[mod:shift,@mouseover,harm,nodead][mod:shift,harm,nodead]"
+-- Not sticky (2.27.0; Dyre, 2026-12-11: "Yes, make it symmetric"): the
+-- mirror of the sticky form. Shift or a right-click recasts on the focus
+-- and stops (no /focus runs, so the focus stays); a plain press makes the
+-- mob under the mouse, else your target, the focus. With neither, no clause
+-- matches and the focus stays, so a plain press recasts on it too. The
+-- Shift lines use only conditions the sticky form already uses in client
+-- (mod:shift, btn:2, /stopmacro), not a negated btn.
+local MOVE_LINE = "/focus [@mouseover,harm,nodead][harm,nodead]"
+local RECAST = "[mod:shift,@focus,harm,nodead%s][btn:2,@focus,harm,nodead%s]"
+local STOP_LINE = "/stopmacro [mod:shift][btn:2]"
 -- Until a focus is seen to work, each line falls back to the mob under the
 -- mouse, then your target (the /focus line stays: on Forever it sets the
 -- focus that teaches FocusWorks; on Era it does nothing).
@@ -231,11 +238,28 @@ DyresToolkit.MACRO_MAX_BYTES = 255
 --   marker     a raid marker index for the /tm line, or nil/0 for none
 --   condition  extra macro conditions for the cast, such as ",pet:Succubus/Incubus"
 --   chain      true: fall back to mouseover, then target (default: not FocusWorks())
---   shift      Fear's form: a plain press focuses and casts, Shift casts on
---              the mob under the mouse (else your target) and keeps your
---              focus; it takes no marker
+--   shift      Fear's default: not sticky
+--   sticky     (2.27.0; Dyre, 2026-12-11: "Sticky CC focus", per spell)
+--              true: a plain press keeps a live focus, Shift or right-click
+--              moves it; false: a plain press moves it, Shift or
+--              right-click recasts on it. nil: not shift. A marker goes on
+--              the focus in both forms (Fear has none).
 --   untargeted a spell with no target (Howl of Terror, Psychic Scream,
 --              Freezing Trap): only the cast line
+DyresToolkit.STICKY_FOCUS_VERSION = 1
+
+-- A control macro def's key for its saved choices (its spell's control key,
+-- else its own key, as Seduction's), and whether it keeps its focus by
+-- default: Fear moves it (it hits several mobs); Polymorph and the rest keep
+-- it (Dyre, 2026-12-11). nil for an untargeted spell's macro.
+function DyresToolkit.MacroKey(def)
+    return type(def) == "table" and (def.known or def.key) or nil
+end
+
+function DyresToolkit.MacroSticky(def)
+    return not def.shift
+end
+
 function DyresToolkit.FocusCastMacro(options)
     local spell = options.spell
     if type(spell) == "number" then
@@ -250,28 +274,39 @@ function DyresToolkit.FocusCastMacro(options)
     end
     local condition = options.condition or ""
     local fallback = chain and FALLBACK:format(condition, condition) or ""
+    local sticky = options.sticky
+    if sticky == nil then
+        sticky = not options.shift
+    end
     -- Too long for a macro: each step gives up the least: 1 the tooltip's
     -- name ("#showtooltip" alone takes the first cast line's spell), 2 the
     -- marker's fallback to mouseover and target, 3 the marker line, 4 the
-    -- Shift and right-click clear. The cast line always stays whole.
+    -- Shift and right-click lines (the sticky clear, or the recast). The cast line always stays whole.
     local function Build(step)
         local show = step >= 1 and "#showtooltip" or "#showtooltip " .. spell
         if options.untargeted then
             return show .. "\n/use " .. spell
         end
-        if options.shift then
-            return show .. "\n" .. SHIFT_FOCUS_LINE .. "\n/use " .. SHIFT_CAST
-                .. "[@focus,harm,nodead" .. condition .. "]" .. fallback .. " " .. spell
+        local mark = step < 3 and DyresToolkit.MarkLine("focus", options.marker) or nil
+        if mark and chain and step < 2 then
+            mark = mark:gsub(" !", FALLBACK:format("", "") .. " !", 1)
+        end
+        if not sticky then
+            local lines = {show}
+            if not chain and step < 4 then
+                lines[#lines + 1] = "/use " .. RECAST:format(condition, condition) .. " " .. spell
+                lines[#lines + 1] = STOP_LINE
+            end
+            lines[#lines + 1] = MOVE_LINE
+            lines[#lines + 1] = mark
+            lines[#lines + 1] = "/use [@focus,harm,nodead" .. condition .. "]" .. fallback .. " " .. spell
+            return table.concat(lines, "\n")
         end
         local lines = {show}
         if not chain and step < 4 then
             lines[#lines + 1] = CLEAR_LINE
         end
         lines[#lines + 1] = FOCUS_LINE
-        local mark = step < 3 and DyresToolkit.MarkLine("focus", options.marker) or nil
-        if mark and chain and step < 2 then
-            mark = mark:gsub(" !", FALLBACK:format("", "") .. " !", 1)
-        end
         lines[#lines + 1] = mark
         lines[#lines + 1] = "/use [@focus,harm,nodead" .. condition .. "]" .. fallback .. " " .. spell
         return table.concat(lines, "\n")

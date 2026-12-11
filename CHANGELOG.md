@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.27.0
+### Features
+- Dyre's Debuff Tracker's crowd-control macros can now keep their focus or move it to your target on every press. This is what its new "sticky focus" switches use.
+
 ## 2.26.2
 ### Fixes
 - On WoW: Forever, the group message for a crowd-control cast no longer causes a blocked-action error in fights where the game doesn't let AddOns send chat. The message is skipped in those fights.

@@ -222,7 +222,8 @@ DyresToolkit.ClassData = {
             -- petFamily: the pet's family in the client's language (2.11.1:
             -- the English "pet:Succubus/Incubus" matched nothing on a French
             -- client).
-            {name = "! Seduction", spell = 6358, pet = true, petFamily = true},
+            {name = "! Seduction", spell = 6358, pet = true, petFamily = true, key = "seduction",
+                label = "Seduction"},
         },
     },
     MAGE = {
