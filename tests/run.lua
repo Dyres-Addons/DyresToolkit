@@ -3071,6 +3071,33 @@ test("an announcer sends each kind at most once every few seconds, only in a gro
     equal(table.concat(sent, "|"), "PARTY:Fear on Grunt|PARTY:Banish on Imp|SAY:Fear on Grunt")
 end)
 
+test("chat lockdown: nothing is sent while the game blocks AddOn chat, and the throttle does not start", function()
+    local state = fixture()
+    local toolkit = state.toolkit
+    local sent = {}
+    local locked = true
+    state.now = 100
+    state.env.GetTime = function() return state.now end
+    state.env.C_ChatInfo = {
+        SendChatMessage = function(message, chatType) sent[#sent + 1] = chatType .. ":" .. message end,
+        InChatMessagingLockdown = function() return locked end,
+    }
+    state.env.IsInRaid = function() return false end
+    state.env.IsInGroup = function() return true end
+    equal(toolkit.ChatLocked(), true)
+    equal(toolkit.SendChat("Hello", "PARTY"), false, "a direct send in lockdown")
+    local announcer = toolkit.CreateAnnouncer({})
+    equal(announcer:SendGroup("fear", "Fear on Grunt"), false, "a group send in lockdown")
+    equal(#sent, 0, "nothing reached the game")
+    locked = false
+    state.now = 101
+    equal(announcer:SendGroup("fear", "Fear on Grunt"), true, "sent once the lockdown ends, with no throttle from the blocked try")
+    equal(toolkit.SendChat("Hello", "PARTY"), true)
+    state.env.C_ChatInfo = {SendChatMessage = function(message, chatType) sent[#sent + 1] = chatType .. ":" .. message end}
+    equal(toolkit.ChatLocked(), false, "a client with no lockdown function (Classic Era)")
+    equal(table.concat(sent, "|"), "PARTY:Fear on Grunt|PARTY:Hello")
+end)
+
 local CLASSES = {"WARLOCK", "MAGE", "DRUID", "HUNTER", "PRIEST", "ROGUE", "SHAMAN", "WARRIOR", "PALADIN"}
 
 test("class data: every class table is whole, and Agony's weights match WTF's ramp", function()

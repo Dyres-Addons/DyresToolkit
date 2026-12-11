@@ -951,10 +951,15 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
 - Announce.lua: `RAID_MARKERS` (chat codes `{rt1}`..`{rt8}` since 2.11.1:
   every client knows them; `{moon}` and the other words need the reader's
   client to know the English word), `ValidMarker`, `MarkerCode`,
-  `GroupChannel(say)`, `SendChat`, `FormatAnnouncement(text, values)` (MTF's
+  `GroupChannel(say)`, `ChatLocked()`, `SendChat` (gives false and sends
+  nothing while `C_ChatInfo.InChatMessagingLockdown()` is true; Forever's
+  ChatInfoDocumentation marks SendChatMessage `HasRestrictions`, and a send
+  in lockdown is ADDON_ACTION_BLOCKED, seen tanking 2026-12-11; the line is
+  dropped, not queued), `FormatAnnouncement(text, values)` (MTF's
   values table; false or "" drops the token and the space before it;
   secrets give ""), `CreateAnnouncer{repeatSeconds = 3, say, enabled}` with
-  `:SendGroup(key, message)`, throttled per key.
+  `:SendGroup(key, message)`, throttled per key (a send the lockdown drops
+  gives false and does not start the throttle).
 - ClassData.lua: `ClassData` and `ClassSpells(classFile)`: WARLOCK (dots,
   ranks, families, familyOrder, control, macros) and MAGE (control, macros),
   every ID from WTF 1.4.1 and MTF 1.2.3. Agony's ramp is `weights`

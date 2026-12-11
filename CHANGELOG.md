@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.26.2
+### Fixes
+- On WoW: Forever, the group message for a crowd-control cast no longer causes a blocked-action error in fights where the game doesn't let AddOns send chat. The message is skipped in those fights.
+
 ## 2.26.1
 ### Fixes
 - On WoW: Forever, a DoT cast on a mob that is resetting (it shows "Evade") no longer leaves its damage-to-come block on the health bar. When a mob evades, every DoT of yours on it is cleared too, since the game removes them.

@@ -58,9 +58,23 @@ function DyresToolkit.GroupChannel(say)
     end
 end
 
+-- True while the game blocks chat from AddOns (Forever: in some fights,
+-- C_ChatInfo.InChatMessagingLockdown; a send then is ADDON_ACTION_BLOCKED,
+-- Dyre's tanking error, 2026-12-11). Classic Era has no such function.
+function DyresToolkit.ChatLocked()
+    return type(C_ChatInfo) == "table" and type(C_ChatInfo.InChatMessagingLockdown) == "function"
+        and C_ChatInfo.InChatMessagingLockdown() == true
+end
+
+-- Sends a chat line and gives true, or gives false and sends nothing while
+-- the game blocks chat from AddOns (the line is dropped, not kept for later).
 function DyresToolkit.SendChat(message, chatType, target)
+    if DyresToolkit.ChatLocked() then
+        return false
+    end
     local send = type(C_ChatInfo) == "table" and C_ChatInfo.SendChatMessage or SendChatMessage
     send(message, chatType, nil, target)
+    return true
 end
 
 -- A message text with %X tokens filled from values ({T = target name, Z =
@@ -108,7 +122,9 @@ function DyresToolkit.CreateAnnouncer(spec)
         if not channel or type(message) ~= "string" or message == "" then
             return false
         end
-        DyresToolkit.SendChat(message, channel)
+        if not DyresToolkit.SendChat(message, channel) then
+            return false
+        end
         self.last[key] = now
         return true
     end
