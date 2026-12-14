@@ -24,6 +24,9 @@ local addonName, ns = ...
 --   ResetWidgets(addon), Widgets(addon); see Widgets.lua.
 -- 2.14.0 adds ShowWelcome(): false when the player turned off the welcome
 -- line at login. Test for the function; without it, print the line.
+-- 2.28.0 adds "Show nameplates farther away" (Settings.lua): FarNameplates(),
+-- SetFarNameplates(on), and AddNameplateRangeSetting(category, layout, opts),
+-- the same checkbox on an AddOn's page. Test for the function.
 local DyresToolkit = {}
 _G.DyresToolkit = DyresToolkit
 ns.toolkit = DyresToolkit
@@ -315,6 +318,9 @@ events:SetScript("OnEvent", function(self, event, name)
     end
     self:UnregisterEvent("PLAYER_LOGIN")
     ns.InitializeSettings()
+    -- The plate distance again at login: the player or another AddOn may have
+    -- changed it (Settings.lua, "Show nameplates farther away").
+    ns.ApplyNameplateRange()
     ns.InitializeMinimap()
     -- The toolkit page's end: the link to Dyre's Threat and Combat Tools
     -- (where its sections were before 2.16.0), then the Profile section.

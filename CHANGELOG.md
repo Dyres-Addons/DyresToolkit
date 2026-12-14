@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.28.0
+### Features
+- New **Show nameplates farther away** switch on the Dyre's AddOns page. Turn it on and nameplates show out to 80 yards instead of the game's usual 41 or 45, so your DoT dots and Dyre's Quest Targeting reach mobs farther away. Turn it off and your old distance comes back. It's saved for each character, and you can flip the same switch from Dyre's Quest Targeting or Dyre's Debuff Tracker too.
+
 ## 2.27.1
 ### Features
 - Dyre's Debuff Tracker's crowd-control macros can now keep their focus or move it to your target on every press. This is what its new "sticky focus" switches use.

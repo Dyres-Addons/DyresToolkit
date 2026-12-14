@@ -56,6 +56,11 @@ minimap) are yours on every character and are not in a profile.
   name-and-version line each Dyre's AddOn says in chat at login. Errors and
   problems always show. An AddOn follows this switch from its own update
   that supports it.
+- **Show nameplates farther away** (off by default): nameplates show out to
+  80 yards instead of the game's usual 41 or 45, so nameplate DoT dots and
+  quest targeting reach mobs farther away. Off puts your old distance back.
+  Saved for each character; Dyre's Quest Targeting and Dyre's Debuff Tracker
+  show the same switch on their pages. It changes only out of combat.
 - **Text to Speech voice** ("The game's voice" by default): the voice every
   Dyre's AddOn speaks with, from the voices your game has. Your chat keeps
   the game's own voice. Needs Dyre's Sounds 1.8.0 or later.

@@ -408,6 +408,129 @@ local function Flag(variable, name, get, set, tooltip)
     return Settings.CreateCheckbox(home, setting, tooltip)
 end
 
+-- "Show nameplates farther away" (Dyre, 2026-12-13: "The one owner is the
+-- Toolkit, but users can set it in either addon"). The toolkit owns the choice
+-- and the CVar; each AddOn's page may show the same checkbox
+-- (AddNameplateRangeSetting). nameplateMaxDistance is per character and secure
+-- (Ketho/BlizzardInterfaceResources Resources/CVars.lua, classic_era), so the
+-- choice is kept per character and the CVar changes only out of combat. 80 is
+-- the value RareScanner gives Classic players; Dyre saw the client keep 80 on
+-- Classic Era (default 41). Off puts back the value the toolkit replaced, unless
+-- something else changed the CVar since.
+local PLATE_CVAR = "nameplateMaxDistance"
+ns.FAR_PLATE_DISTANCE = 80
+local plateWaiting = false
+local plateEvents
+
+-- DyresToolkitCharDB is made only when a choice is saved, so a character that
+-- never uses the setting keeps the table it had.
+local function PlateDB(create)
+    local db = rawget(_G, "DyresToolkitCharDB")
+    if type(db) ~= "table" then
+        if not create then
+            return nil
+        end
+        db = {}
+        _G.DyresToolkitCharDB = db
+    end
+    return db
+end
+
+local function GetPlateCVar()
+    local get = type(C_CVar) == "table" and C_CVar.GetCVar or GetCVar
+    return type(get) == "function" and get(PLATE_CVAR) or nil
+end
+
+local function SetPlateCVar(value)
+    local set = type(C_CVar) == "table" and C_CVar.SetCVar or SetCVar
+    if type(set) == "function" then
+        pcall(set, PLATE_CVAR, tostring(value))
+    end
+end
+
+function DyresToolkit.FarNameplates()
+    local db = PlateDB(false)
+    return db ~= nil and db.farPlates == true
+end
+
+function ns.ApplyNameplateRange()
+    local db = PlateDB(false)
+    if not db then
+        return
+    end
+    if InCombatLockdown() then
+        if not plateWaiting then
+            plateWaiting = true
+            if not plateEvents then
+                plateEvents = CreateFrame("Frame")
+                plateEvents:SetScript("OnEvent", function(self)
+                    self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                    plateWaiting = false
+                    ns.ApplyNameplateRange()
+                end)
+            end
+            plateEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
+        end
+        return
+    end
+    local current = GetPlateCVar()
+    if current == nil then
+        return
+    end
+    if db.farPlates == true then
+        if tonumber(current) ~= ns.FAR_PLATE_DISTANCE then
+            if type(db.farPlatesOld) ~= "string" then
+                db.farPlatesOld = tostring(current)
+            end
+            SetPlateCVar(ns.FAR_PLATE_DISTANCE)
+        end
+    elseif db.farPlatesOld ~= nil then
+        if tonumber(current) == ns.FAR_PLATE_DISTANCE and type(db.farPlatesOld) == "string" then
+            SetPlateCVar(db.farPlatesOld)
+        end
+        db.farPlatesOld = nil
+    end
+end
+
+-- Every page that shows the checkbox reads it again.
+local plateSettings = {}
+
+function DyresToolkit.SetFarNameplates(on)
+    local db = PlateDB(on == true)
+    if not db then
+        return
+    end
+    db.farPlates = on == true
+    ns.ApplyNameplateRange()
+    for _, setting in ipairs(plateSettings) do
+        if type(setting.NotifyUpdate) == "function" then
+            pcall(setting.NotifyUpdate, setting)
+        end
+    end
+end
+
+ns.PLATE_RANGE_NAME = "Show nameplates farther away"
+ns.PLATE_RANGE_TOOLTIP = "Shows nameplates out to 80 yards instead of the game's usual 41 or 45, so Dyre's AddOns "
+    .. "see mobs from farther away."
+
+local function PlateRangeCheckbox(category, variable, tooltip)
+    local setting = Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, ns.PLATE_RANGE_NAME,
+        false, DyresToolkit.FarNameplates, DyresToolkit.SetFarNameplates)
+    plateSettings[#plateSettings + 1] = setting
+    return Settings.CreateCheckbox(category, setting, tooltip or ns.PLATE_RANGE_TOOLTIP)
+end
+
+-- The same checkbox on an AddOn's own page (2.28.0): opts.addon (the folder
+-- name, for a variable of its own) and an optional opts.tooltip. Gives the
+-- initializer, or nil without the settings API.
+function DyresToolkit.AddNameplateRangeSetting(category, layout, opts)
+    opts = type(opts) == "table" and opts or {}
+    if not HasSettingsAPI() or type(category) ~= "table" or type(opts.addon) ~= "string" then
+        return nil
+    end
+    return PlateRangeCheckbox(category, "DYRE_FAR_PLATES_" .. opts.addon, opts.tooltip)
+end
+
 function ns.InitializeSettings()
     if not Home() then
         return
@@ -432,6 +555,7 @@ function ns.InitializeSettings()
         "Shows the Dyre's AddOns button on the minimap.")
     Flag("DYRE_WELCOME", "Welcome messages at login", function() return ns.db.welcome end, ns.SetWelcome,
         "Each Dyre's AddOn says its name and version in chat at login.")
+    PlateRangeCheckbox(home, "DYRE_FAR_PLATES")
     -- The Text to Speech voice (Core.lua SpeechVoice). Only where the client
     -- has the voice list and a dropdown; "" is the game's own voice. The list
     -- is read as the menu opens, not here: Blizzard's own voice menu first

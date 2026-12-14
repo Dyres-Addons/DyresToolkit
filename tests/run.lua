@@ -258,6 +258,50 @@ test("welcome messages: on by default, one switch for every AddOn, a saved choic
     equal(fixture({noLogin = true}).toolkit.ShowWelcome(), true, "asked before login: on")
 end)
 
+-- Dyre, 2026-12-13: "The one owner is the Toolkit, but users can set it in either addon".
+test("far nameplates: one choice per character, set from any page, 80 out of combat, the old value back", function()
+    local cvars = {nameplateMaxDistance = "41"}
+    local function setup(env)
+        env.C_CVar = {GetCVar = function(name) return cvars[name] end,
+            SetCVar = function(name, value) cvars[name] = value end}
+    end
+    local state = fixture({fresh = true, setup = setup})
+    equal(state.toolkit.FarNameplates(), false, "off by default")
+    equal(state.env.DyresToolkitCharDB, nil, "unused: no per-character table made")
+    equal(state.settings.DYRE_FAR_PLATES.name, "Show nameplates farther away")
+    -- Another AddOn's page shows the same choice.
+    local page = state.toolkit.RegisterSettingsCategory("Dyre's Quest Targeting")
+    state.toolkit.AddNameplateRangeSetting(page, nil, {addon = "DyresQuestTargeting"})
+    local there = state.settings.DYRE_FAR_PLATES_DyresQuestTargeting
+    equal(there.get(), false)
+    state.combat = true
+    there.set(true)
+    equal(cvars.nameplateMaxDistance, "41", "in combat: waits")
+    equal(state.settings.DYRE_FAR_PLATES.get(), true, "the home page reads the same choice")
+    state.combat = false
+    local waiter = state.frames[#state.frames]
+    waiter.scripts.OnEvent(waiter, "PLAYER_REGEN_ENABLED")
+    equal(cvars.nameplateMaxDistance, "80", "after combat: 80")
+    equal(state.env.DyresToolkitCharDB.farPlatesOld, "41")
+    state.settings.DYRE_FAR_PLATES.set(false)
+    equal(cvars.nameplateMaxDistance, "41", "off: the old value back")
+    equal(state.env.DyresToolkitCharDB.farPlatesOld, nil)
+    -- Changed by someone else while on: off leaves it.
+    there.set(true)
+    cvars.nameplateMaxDistance = "60"
+    there.set(false)
+    equal(cvars.nameplateMaxDistance, "60")
+    -- On at login: set again.
+    cvars.nameplateMaxDistance = "45"
+    local again = fixture({fresh = true, setup = function(env)
+        setup(env)
+        env.DyresToolkitCharDB = {farPlates = true}
+    end})
+    equal(cvars.nameplateMaxDistance, "80", "on at login: 80")
+    equal(again.env.DyresToolkitCharDB.farPlatesOld, "45")
+    equal(again.toolkit.AddNameplateRangeSetting(nil, nil, {addon = "X"}), nil, "no page: nothing")
+end)
+
 test("speech voice: the game's by default, one choice for every AddOn, a gone voice reads as the game's", function()
     local state = fixture({fresh = true})
     equal(state.toolkit.SPEECH_VOICE_VERSION, 1)
