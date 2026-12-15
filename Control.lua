@@ -42,6 +42,9 @@ local MAX_AURAS = 40
 -- changes only out of combat) stays, dimmed, so no click area is invisible.
 local SPENT_ALPHA = 0.45
 local PLACEHOLDER_ALPHA = 0.3
+-- A Fear whose name fits two of your target, focus, and mouseover waits this
+-- long for one of them to get a new aura (DotTracker.lua's aura confirm).
+local AURA_CONFIRM_SECONDS = 1.5
 -- The time-left text, while no unit shows the mob, redraws this often.
 local TEXT_TICK = 1
 local PLATE_TIMER_WIDTH = 60
@@ -167,6 +170,8 @@ function DyresToolkit.CreateControlTracker(spec)
     local announce = spec.announce or {}
     local announcer = DyresToolkit.CreateAnnouncer({enabled = announce.enabled, say = announce.say})
     local events = CreateFrame("Frame")
+    -- UNIT_AURA here only while a Fear waits for its aura.
+    local auraEvents = CreateFrame("Frame")
     local focusBox
 
     local function Look()
@@ -527,18 +532,20 @@ function DyresToolkit.CreateControlTracker(spec)
         end
     end
 
-    -- The time the spell ends, counted from its cast: its rank's duration,
+    -- The time the spell ends, counted from its landing: its rank's duration,
     -- else nil (no countdown for a spell without durations).
-    local function CastExpires(spell, spellID)
+    local function CastExpires(spell, spellID, landed)
         local seconds = type(spell.durations) == "table" and spell.durations[spellID]
         if type(seconds) ~= "number" or seconds <= 0 then
             return nil
         end
-        return GetTime() + seconds
+        return landed + seconds
     end
 
-    local function Track(row, guid, mobName, spell, spellID)
-        row.guid, row.mobName, row.key, row.expires = guid, mobName, spell.key, CastExpires(spell, spellID)
+    -- landed: when the cast landed, up to AURA_CONFIRM_SECONDS ago.
+    local function Track(row, guid, mobName, spell, spellID, landed)
+        row.guid, row.mobName, row.key = guid, mobName, spell.key
+        row.expires = CastExpires(spell, spellID, landed)
         row.estimate, row.auraSeen = row.expires ~= nil or nil, nil
         row.focusOnly = nil
         if spell.click and DyresToolkit.FocusWorks() then
@@ -564,7 +571,7 @@ function DyresToolkit.CreateControlTracker(spec)
         local seconds = type(spell.durations) == "table" and spell.durations[spellID]
         local wait = type(seconds) == "number" and seconds > 0 and seconds + DURATION_SLACK
             or (spell.longest or 0) + FORGET_SLACK
-        C_Timer.After(wait, function()
+        C_Timer.After(math.max(0, landed + wait - GetTime()), function()
             if row.token == token then
                 Forget(row)
             end
@@ -932,7 +939,8 @@ function DyresToolkit.CreateControlTracker(spec)
         end
         -- The mob's plate, while it is your focus or target, for later binding.
         DyresToolkit.LearnPlates()
-        tracker.casts[castGUID] = {target = target, spellID = spellID, guid = guid}
+        tracker.casts[castGUID] = {target = target, spellID = spellID, guid = guid,
+            candidates = not spell.click and ns.CastCandidates(target, guid, unit, spec.lock or DEFAULT_LOCK) or {}}
         -- A pull's cast starts out of combat and lands in it: set the click
         -- now, while the game still allows it.
         if focusOnly and guid and not InCombatLockdown() then
@@ -948,18 +956,8 @@ function DyresToolkit.CreateControlTracker(spec)
         end
     end
 
-    local function OnCastSucceeded(castGUID)
-        if DyresToolkit.IsSecret(castGUID) then
-            return
-        end
-        local cast = tracker.casts[castGUID]
-        tracker.casts[castGUID] = nil
-        if not cast or not Enabled() then
-            return
-        end
-        -- Only the mob locked as the cast started; never one found by name
-        -- now, which after a tab or a mouse move may be another mob.
-        local guid = cast.guid
+    -- The mob a landed cast hit gets its row.
+    local function Land(cast, guid, landed)
         if not guid then
             tracker.lastLanded = "no mob locked as it started"
             return
@@ -976,7 +974,7 @@ function DyresToolkit.CreateControlTracker(spec)
         end
         local row = RowFor(guid, cast.target, spell)
         if row then
-            Track(row, guid, cast.target, spell, cast.spellID)
+            Track(row, guid, cast.target, spell, cast.spellID, landed)
             for index, each in ipairs(tracker.rows) do
                 if each == row then
                     tracker.lastLanded = "row " .. index .. " bound to " .. tostring(row.boundUnit)
@@ -984,6 +982,100 @@ function DyresToolkit.CreateControlTracker(spec)
             end
         else
             tracker.lastLanded = "no free row"
+        end
+    end
+
+    -- The aura confirm, as the DoT tracker's (Dyre, 2026-12-14: "WTF's fear
+    -- timer bars with 2 mobs of the same name still uses the same timer for
+    -- both mobs"). A cast gives only a name, and the lock takes the first unit
+    -- with it, your focus first: a Fear pressed on your target, while your
+    -- focus is a feared mob of that name, restarted the focus's row and gave
+    -- the target none. With two such mobs the one that gets a new aura is it.
+    -- None gets one: the only one whose auras changed (a Fear again on a
+    -- feared mob), else the locked mob, as before.
+    local function CloseConfirm(candidate)
+        local confirm = tracker.confirm
+        if not confirm then
+            return
+        end
+        tracker.confirm = nil
+        auraEvents:UnregisterEvent("UNIT_AURA")
+        if not candidate then
+            local seen = 0
+            for _, known in ipairs(confirm.cast.candidates) do
+                if known.seen and not known.gone then
+                    seen, candidate = seen + 1, known
+                end
+            end
+            candidate = seen == 1 and candidate or nil
+        end
+        if Enabled() then
+            Land(confirm.cast, candidate and candidate.key or confirm.cast.guid, confirm.landed)
+        end
+    end
+
+    local function OpenConfirm(cast)
+        CloseConfirm()
+        local confirm = {cast = cast, landed = GetTime()}
+        tracker.confirm = confirm
+        tracker.lastLanded = "waiting for its aura"
+        auraEvents:RegisterEvent("UNIT_AURA")
+        C_Timer.After(AURA_CONFIRM_SECONDS, function()
+            if tracker.confirm == confirm then
+                CloseConfirm()
+            end
+        end)
+    end
+
+    auraEvents:SetScript("OnEvent", function(_, _, unit, info)
+        local confirm = tracker.confirm
+        if not confirm or DyresToolkit.IsSecret(unit) or type(unit) ~= "string"
+                or not (unit == "target" or unit == "focus" or unit == "mouseover" or unit:match("^nameplate%d+$")) then
+            return
+        end
+        local key, plate = DyresToolkit.MobKey(unit), DyresToolkit.PlateToken(unit)
+        for _, candidate in ipairs(confirm.cast.candidates) do
+            if not candidate.gone and ((key and candidate.key == key) or (plate and candidate.plate == plate)) then
+                candidate.seen = true
+                local ok, change = pcall(ns.AuraChange, info, tracker.ids)
+                if ok and change == "added" then
+                    CloseConfirm(candidate)
+                end
+                return
+            end
+        end
+    end)
+
+    -- A nameplate went: its token may show another mob next, so no waiting
+    -- cast may use it. A candidate with a GUID only loses the token.
+    local function DropPlate(cast, token)
+        local key = "plate:" .. token
+        if cast.guid == key then
+            cast.guid = nil
+        end
+        for _, candidate in ipairs(cast.candidates) do
+            if candidate.plate == token then
+                candidate.plate = nil
+            end
+            candidate.gone = candidate.gone or candidate.key == key
+        end
+    end
+
+    local function OnCastSucceeded(castGUID)
+        if DyresToolkit.IsSecret(castGUID) then
+            return
+        end
+        local cast = tracker.casts[castGUID]
+        tracker.casts[castGUID] = nil
+        if not cast or not Enabled() then
+            return
+        end
+        -- Only the mob locked as the cast started; never one found by name
+        -- now, which after a tab or a mouse move may be another mob.
+        if #cast.candidates >= 2 then
+            OpenConfirm(cast)
+        else
+            Land(cast, cast.guid, GetTime())
         end
     end
 
@@ -1074,9 +1166,10 @@ function DyresToolkit.CreateControlTracker(spec)
                 if event == "NAME_PLATE_UNIT_REMOVED" then
                     local key = "plate:" .. unit
                     for _, cast in pairs(tracker.casts) do
-                        if cast.guid == key then
-                            cast.guid = nil
-                        end
+                        DropPlate(cast, unit)
+                    end
+                    if tracker.confirm then
+                        DropPlate(tracker.confirm.cast, unit)
                     end
                     for _, row in ipairs(tracker.rows) do
                         if row.guid == key and not row.focusOnly then
@@ -1159,6 +1252,13 @@ function DyresToolkit.CreateControlTracker(spec)
             -- the handler order.
             if event == "PLAYER_FOCUS_CHANGED" then
                 DyresToolkit.LearnFocusWorks()
+                -- The engine's container reads its unit again only when its
+                -- unit token changes or on UNIT_AURA, and the box's is always
+                -- "focus": it kept the last focus's Fear, so two mobs showed
+                -- one timer (Dyre, 2026-12-14).
+                if focusBox then
+                    focusBox.container:UpdateAllAuras()
+                end
             end
             -- Your target or focus changed: learn its plate before rebinding.
             DyresToolkit.LearnPlates()

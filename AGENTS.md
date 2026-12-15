@@ -1087,6 +1087,18 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
     variants, Pig, Turtle, Cow, the watermelon, come from deciphered
     scrolls in limited supply, and a variant's recast has a strong chance
     of not working). The bar still tracks a variant's sheep.
+  - Two mobs of one name (Dyre, 2026-12-14: "fear timer bars with 2 mobs of
+    the same name still uses the same timer for both mobs"). Two causes.
+    (1) The Focus box's container is always on "focus", and Blizzard's
+    container (Blizzard_AuraContainer.lua, Gethe 943764493e6b) reads again
+    only when SetUnit gets another token or on UNIT_AURA, so it kept the old
+    focus's Fear: PLAYER_FOCUS_CHANGED now calls `UpdateAllAuras`, as the DoT
+    tracker does for its pinned rows. (2) The lock takes the first unit with
+    the name, focus first. For a spell without `click`, two or more
+    candidates (`ns.CastCandidates`, Units.lua) now wait for the aura
+    confirm, as the DoT tracker's (`ns.AuraChange`, 1.5 s); the row's time
+    still counts from the landing. No aura added: the only candidate with an
+    aura event, else the locked mob. Not checked in client yet.
   - Owners: the tracker claims control, macros, and (with `announce`)
     announce for its class at `priority`. Not the owner: no rows, no
     timers, no announcements, and no macro writes or deletes (the owner
@@ -1191,6 +1203,17 @@ WTF 1.4.1's Tracker.lua, Dots.lua, and Predict.lua, moved with their rules
   (`Refresh` sets it from `store.enabled ~= false and #SLOTS > 0`), so
   nothing draws, also while unlocked. `CreateDotTracker` still refuses an
   empty list: an owner makes the tracker once it has slots.
+- A switch per DoT (unreleased; a player, 2026-12-14, via Dyre: "a
+  check-box to disable/enable tracking for each dot the caster knows"):
+  `store.track[key]` false (`TRACKER_TRACK` 1, the flag owners check) leaves
+  that slot out of every row (`ShownSlots`) and off the nameplates
+  (PlateDots), and its cast lists no mob, though the Bane or Curse cast is
+  still remembered. The owner keeps the full `slots`: with a shorter list
+  through `SetSlots`, Banes showed in the Curse slot (`excludeSlot`) and the
+  "! Curse" body was nil, so DDT deleted the macro. With every known DoT off,
+  `Enabled()` is false: no panel draws, and the claim stays. DotPredict does
+  not read it, so damage to come and DIES count every DoT. A change needs
+  `Refresh` and `Rebuild`. Not checked in client.
 - Unlocked panels show (unreleased, 2.25.2; Dyre, 2026-12-08: "when the
   user sets opacity to zero and borders to zero on the DoT trackers, they
   are essentially invisible in unlocked mode"; built by the DDT session):

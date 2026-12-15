@@ -84,6 +84,16 @@ DyresToolkit.TRACKER_PANELS = {"target", "focus", "list"}
 DyresToolkit.TRACKER_FRAME = true
 -- tracker:SetSlots(slots) (2.22.0): new slots for a live tracker.
 DyresToolkit.TRACKER_SET_SLOTS = 1
+-- A switch per DoT (unreleased; a player, 2026-12-14, via Dyre: "a check-box
+-- to disable/enable tracking for each dot the caster knows"):
+-- store.track[key] false leaves that slot out of every row and off the
+-- nameplates (PlateDots), and its cast lists no mob; anything else shows it.
+-- The owner does not shorten `slots` for it: the Curse slot leaves out your
+-- Banes by the Bane slot's spells, the smart curse reads the Curse slot, and
+-- KnowsSlot still answers. With every known DoT off, no panel draws; the
+-- claim stays. Damage to come does not read this. A change needs Refresh and
+-- Rebuild. Owners check this flag before they offer the settings.
+DyresToolkit.TRACKER_TRACK = 1
 -- Unlocked panels show (unreleased; Dyre, 2026-12-08, via the lead: at
 -- opacity 0 and border 0 the unlocked tracker was almost invisible, so the
 -- player could not find it to move it): while frames are unlocked each
@@ -277,7 +287,9 @@ DyresToolkit.SMART_CURSE_FIXED = 2
 --               Rebuild), hideEmpty (true: no placeholders and no pinned
 --               clicks, TRACKER_HIDE_EMPTY; a change needs Rebuild), frame
 --               (false: no row background or border, TRACKER_FRAME; a
---               change needs ApplyPanelColors), panels {target, focus,
+--               change needs ApplyPanelColors), track ({[slot key] =
+--               false}: not shown, TRACKER_TRACK; a change needs Refresh
+--               and Rebuild), panels {target, focus,
 --               list} (each panel's own health, healthText, frame,
 --               outlineWidth, and sizes, TRACKER_PANEL_OPTIONS; nil uses
 --               the tracker-wide key),
@@ -336,7 +348,7 @@ function DyresToolkit.CreateDotTracker(spec)
     local events = CreateFrame("Frame")
     -- UNIT_AURA, only while an aura confirm is open.
     local auraEvents = CreateFrame("Frame")
-    local Layout, Place, BuildRows, KnownSlotsChanged
+    local Layout, Place, BuildRows, KnownSlotsChanged, ShownSlots
 
     local function Locked()
         return not spec.locked or spec.locked() ~= false
@@ -347,7 +359,13 @@ function DyresToolkit.CreateDotTracker(spec)
     end
 
     local function Enabled()
-        return store.enabled ~= false and Owned()
+        return store.enabled ~= false and Owned() and #ShownSlots() > 0
+    end
+
+    -- TRACKER_TRACK: only false turns a slot off. Read live.
+    local function Tracks(key)
+        local track = store.track
+        return not (type(track) == "table" and track[key] == false)
     end
 
     local function SlotColor(key)
@@ -412,6 +430,10 @@ function DyresToolkit.CreateDotTracker(spec)
         return self.slotKnown[key] == true
     end
 
+    function tracker:TracksSlot(key)
+        return Tracks(key)
+    end
+
     -- The class's slots in the saved order, and a slot's color.
     function tracker:OrderedSlots()
         local slots = {}
@@ -470,16 +492,21 @@ function DyresToolkit.CreateDotTracker(spec)
     end
 
     -- The slots a row shows, as SLOTS indexes in the saved order: one for
-    -- each spell family you know, or all of them while you know none.
-    local function ShownSlots()
-        local shown, all = {}, {}
+    -- each spell family you know, or all of them while you know none; never
+    -- one you turned off (TRACKER_TRACK), so it can be empty.
+    function ShownSlots()
+        local shown, all, knowsAny = {}, {}, false
         for _, key in ipairs(Order()) do
-            all[#all + 1] = SLOT_INDEX[key]
-            if tracker.slotKnown[key] then
-                shown[#shown + 1] = SLOT_INDEX[key]
+            local known = tracker.slotKnown[key]
+            knowsAny = knowsAny or known == true
+            if Tracks(key) then
+                all[#all + 1] = SLOT_INDEX[key]
+                if known then
+                    shown[#shown + 1] = SLOT_INDEX[key]
+                end
             end
         end
-        return #shown > 0 and shown or all
+        return knowsAny and shown or all
     end
 
     -- TRACKER_PANEL_OPTIONS: the panel's own value, else the tracker-wide
@@ -1605,6 +1632,10 @@ function DyresToolkit.CreateDotTracker(spec)
             return
         end
         RememberLastUsed(cast.spellID)
+        -- A DoT you turned off lists no mob (TRACKER_TRACK).
+        if not Tracks(tracker.spellSlots[cast.spellID]) then
+            return
+        end
         if #cast.candidates >= 2 then
             OpenConfirm(cast)
             return
@@ -1672,81 +1703,13 @@ function DyresToolkit.CreateDotTracker(spec)
     -- UNIT_AURA is registered only while a confirm is open; one C_Timer.After
     -- per confirm; a new confirm closes the old one by its fallback.
 
-    -- Each live mob you can attack with the cast's name on your target,
-    -- focus, or mouseover (those of the lock's units), once, plus the lock's
-    -- own mob (it may be a corpse).
+    -- Units.lua's, shared with the control tracker.
     local function Candidates(target, guid, lockUnit)
-        local list = {}
-        if DyresToolkit.IsSecret(target) or type(target) ~= "string" then
-            return list
-        end
-        local lock = spec.lock or DEFAULT_LOCK
-        local function Add(key, plate)
-            for _, known in ipairs(list) do
-                if known.key == key or (plate and known.plate == plate) then
-                    return
-                end
-            end
-            list[#list + 1] = {key = key, plate = plate}
-        end
-        if guid then
-            Add(guid, DyresToolkit.KeyPlate(guid) or (lockUnit and DyresToolkit.PlateToken(lockUnit)) or nil)
-        end
-        -- Only the units a cast can go to: target, focus, mouseover. A pack
-        -- of same-named mobs on plates must not make every cast wait (WTF's
-        -- test: a cast at your target with a twin on a plate lists it at once).
-        local units = {}
-        for _, step in ipairs(type(lock.units) == "table" and lock.units or {}) do
-            if step == "target" or step == "focus" or step == "mouseover" then
-                units[#units + 1] = step
-            end
-        end
-        for _, unit in ipairs(units) do
-            if UnitExists(unit) and DyresToolkit.ReadName(unit) == target and not DyresToolkit.IsDead(unit) then
-                local canAttack = UnitCanAttack("player", unit)
-                local hostile
-                if DyresToolkit.IsSecret(canAttack) then
-                    hostile = lock.secretHostile == true
-                else
-                    hostile = canAttack == true
-                end
-                local key = DyresToolkit.ReadGUID(unit) or (lock.plateKey and DyresToolkit.MobKey(unit)) or nil
-                if hostile and key then
-                    Add(key, DyresToolkit.PlateToken(unit))
-                end
-            end
-        end
-        return list
+        return ns.CastCandidates(target, guid, lockUnit, spec.lock or DEFAULT_LOCK)
     end
 
-    -- "added" when this UNIT_AURA adds an aura that may be your DoT, else
-    -- "other". A secret is never indexed or compared: only issecretvalue.
     local function AuraChange(info)
-        if DyresToolkit.IsSecret(info) or type(info) ~= "table" then
-            return "other"
-        end
-        local added = info.addedAuras
-        if DyresToolkit.IsSecret(added) then
-            return "added"
-        end
-        if type(added) ~= "table" then
-            return "other"
-        end
-        for _, aura in ipairs(added) do
-            if DyresToolkit.IsSecret(aura) then
-                return "added"
-            end
-            if type(aura) == "table" then
-                local id, source = aura.spellId, aura.sourceUnit
-                if DyresToolkit.IsSecret(id) or DyresToolkit.IsSecret(source) then
-                    return "added"
-                end
-                if tracker.spellSlots[id] and source == "player" then
-                    return "added"
-                end
-            end
-        end
-        return "other"
+        return ns.AuraChange(info, tracker.spellSlots)
     end
 
     local function HasRow(key)
@@ -2216,7 +2179,8 @@ function DyresToolkit.CreateDotTracker(spec)
             table.sort(ids)
             local matches = slot.dispelType and (slot.dispelType .. " debuffs except " .. slot.excludeSlot) or "ids"
             local cast = self.pinned.target and self.pinned.target.casts[slotIndex]
-            lines[#lines + 1] = string.format("slot=%s recast=%s matches=%s ids=%s", slot.key,
+            lines[#lines + 1] = string.format("slot=%s%s recast=%s matches=%s ids=%s", slot.key,
+                Tracks(slot.key) and "" or " (off)",
                 tostring(cast and cast.spellName), matches, table.concat(ids, ","))
         end
         if SMART_SLOT then

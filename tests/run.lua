@@ -3970,6 +3970,92 @@ test("two Fears 3 s apart on two mobs: a row each, on its own mob, gone after it
     equal(tracker.rows[2].guid, nil)
 end)
 
+-- Dyre, 2026-12-14: "WTF's fear timer bars with 2 mobs of the same name still
+-- uses the same timer for both mobs".
+test("the Focus box reads its auras again when your focus moves to another mob", function()
+    local state = fixture()
+    local a, b = mob("Creature-1", "Wolf"), mob("Creature-2", "Wolf")
+    controlWorld(state, {focus = a, nameplate1 = a, nameplate2 = b})
+    state.focusWorks(true)
+    local tracker = warlockTracker(state)
+    -- As the game's container: the same unit token never reads again by itself.
+    local reads = 0
+    tracker.focusBox.container.UpdateAllAuras = function() reads = reads + 1 end
+    cast(state, "Wolf", 5782, "c1")
+    emit(state, "PLAYER_TARGET_CHANGED")
+    equal(reads, 0)
+    state.units.focus = b
+    emit(state, "PLAYER_FOCUS_CHANGED")
+    equal(reads, 1, "the second Wolf's auras, not the first's")
+end)
+
+test("a Fear on your target while your focus is a feared mob of that name: each keeps its own time", function()
+    local state = fixture()
+    local a, b = mob("Creature-1", "Wolf"), mob("Creature-2", "Wolf")
+    controlWorld(state, {focus = a, nameplate1 = a, nameplate2 = b})
+    state.focusWorks(true)
+    local tracker = warlockTracker(state)
+    cast(state, "Wolf", 5782, "c1")
+    local first, second = tracker.rows[1], tracker.rows[2]
+    equal(first.guid, "Creature-1", "one mob of the name: at once")
+    equal(first.expires, 110)
+    advance(state, 4)
+    state.units.target = b
+    emit(state, "PLAYER_TARGET_CHANGED")
+    cast(state, "Wolf", 5782, "c2")
+    equal(second.guid, nil, "waits for the aura")
+    equal(first.expires, 110, "the first Fear's time is not restarted")
+    advance(state, 0.5)
+    emit(state, "UNIT_AURA", "nameplate1", {updatedAuraInstanceIDs = {4}})
+    emit(state, "UNIT_AURA", "nameplate2", {addedAuras = SECRET})
+    equal(second.guid, "Creature-2")
+    equal(second.expires, 114, "from the landing, not from the aura")
+    equal(first.expires, 110)
+    -- 11 s after its own landing, each goes.
+    advance(state, 6.5)
+    equal(first.guid, nil)
+    equal(second.guid, "Creature-2")
+    advance(state, 4)
+    equal(second.guid, nil)
+end)
+
+test("two mobs of the name and no new aura: the one whose auras changed, else the locked one", function()
+    local state = fixture()
+    local a, b = mob("Creature-1", "Wolf"), mob("Creature-2", "Wolf")
+    controlWorld(state, {focus = a, target = b, nameplate1 = a, nameplate2 = b})
+    state.focusWorks(true)
+    local tracker = warlockTracker(state)
+    cast(state, "Wolf", 5782, "c1")
+    emit(state, "UNIT_AURA", "nameplate2", {updatedAuraInstanceIDs = {4}})
+    advance(state, 1.5)
+    equal(tracker.rows[1].guid, "Creature-2", "a Fear again on a feared mob")
+    cast(state, "Wolf", 5782, "c2")
+    advance(state, 1.5)
+    equal(tracker.rows[2].guid, "Creature-1", "no aura event at all: the locked mob")
+    -- Off while it waits: no row.
+    tracker.rows[1].guid, tracker.rows[2].guid = nil, nil
+    cast(state, "Wolf", 5782, "c3")
+    state.toolkit.SetOwnerEnabled("control:WARLOCK", "WarlockToolsForever", false)
+    advance(state, 1.5)
+    equal(tracker.rows[1].guid, nil)
+end)
+
+test("two mobs of the name with secret GUIDs: the plate that gets the aura, never a plate that went", function()
+    local state = fixture()
+    local a, b = mob(SECRET, "Wolf", {same = "nameplate1"}), mob(SECRET, "Wolf", {same = "nameplate2"})
+    controlWorld(state, {focus = a, target = b, nameplate1 = mob(SECRET, "Wolf"), nameplate2 = mob(SECRET, "Wolf")})
+    state.focusWorks(true)
+    local tracker = warlockTracker(state)
+    cast(state, "Wolf", 5782, "c1")
+    emit(state, "UNIT_AURA", "nameplate2", {addedAuras = SECRET})
+    equal(tracker.rows[1].guid, "plate:nameplate2")
+    cast(state, "Wolf", 5782, "c2")
+    state.units.nameplate1, state.units.focus = nil, nil
+    emit(state, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    advance(state, 1.5)
+    equal(tracker.rows[2].guid, nil, "the locked mob's plate went")
+end)
+
 -- Dyre's screenshot (DDT 1.8.1): one Pygmy Tide Crawler in the Focus box and
 -- again on a row, both "Fear 7 s". A mob locked by its plate key while your
 -- focus reads by GUID is still your focus: the row hides behind the box.
@@ -5080,6 +5166,73 @@ test("set slots: a live tracker takes new slots out of combat; none turns its cl
     equal(toolkit.IsOwner("dots:WARLOCK", "WarlockToolsForever"), true, "slots again: the claim is back")
     equal(castLines(tracker.pinned.target), "Curse of Agony|Corruption|Immolate")
     equal(tracker:CandidateFilters("corruption") ~= nil, true, "the spell sets follow")
+end)
+
+-- A switch per DoT (a player, 2026-12-14): store.track.
+local function listed(tracker)
+    local mobs = {}
+    for _, row in ipairs(tracker.rows) do
+        if row.guid then mobs[#mobs + 1] = row.guid end
+    end
+    return table.concat(mobs, ",")
+end
+
+test("track: a DoT turned off leaves the rows and the nameplates, and its cast lists no mob", function()
+    local state = fixture()
+    dotWorld(state, {nameplate1 = mob("Creature-1", "Grunt")})
+    equal(state.toolkit.TRACKER_TRACK, 1, "owners can check the flag")
+    state.env.UnitAffectingCombat = function() return false end
+    local tracker, store = dotTracker(state)
+    state.plateFrames.nameplate1 = uiFrame(state, "Frame", nil, state.UIParent)
+    local dots = assert(state.toolkit.CreatePlateDots({tracker = tracker, store = store}))
+    local function Apply()
+        tracker:Refresh()
+        tracker:Rebuild()
+        dots:Refresh()
+    end
+    equal(tracker:TracksSlot("corruption"), true, "on without a saved switch")
+    store.track = {corruption = false}
+    Apply()
+    equal(castLines(tracker.pinned.target), "Curse of Agony|Immolate")
+    equal(#dots.known, 2, "no Corruption dot")
+    equal(tracker:TracksSlot("corruption"), false)
+    equal(tracker:KnowsSlot("corruption"), true, "still known, so its switch stays usable")
+    state.units.target = mob("Creature-2", "Peon")
+    cast(state, "Peon", 172, "c1")
+    equal(listed(tracker), "", "its cast lists no mob")
+    cast(state, "Peon", 348, "c2")
+    equal(listed(tracker), "Creature-2", "Immolate does")
+    -- Every known DoT off: nothing draws, never the slots you do not know.
+    store.track = {bane = false, corruption = false, immolate = false}
+    Apply()
+    equal(castLines(tracker.pinned.target), "")
+    equal(tracker.sections.target.shown, false, "no empty panel")
+    equal(state.toolkit.IsOwner("dots:WARLOCK", "WarlockToolsForever"), true, "the claim stays")
+    -- On again, in combat: after the fight.
+    state.combat = true
+    store.track = {corruption = true}
+    Apply()
+    equal(castLines(tracker.pinned.target), "", "nothing in combat")
+    state.combat = false
+    emit(state, "PLAYER_REGEN_ENABLED")
+    equal(castLines(tracker.pinned.target), "Curse of Agony|Corruption|Immolate")
+    equal(tracker.sections.target.shown, true)
+end)
+
+test("track: Bane off stays out of the Curse slot; Curse off keeps the smart curse; a Bane is remembered", function()
+    local state = fixture()
+    dotWorld(state, {target = mob("Creature-1", "Grunt")}, {{702, "Curse of Weakness"},
+        {1490, "Curse of the Elements"}, {980, "Curse of Agony"}, {603, "Curse of Doom"}, {172, "Corruption"}})
+    local tracker, store = dotTracker(state)
+    store.track = {bane = false, curse = false}
+    tracker:Refresh()
+    tracker:Rebuild()
+    local filters = tracker:CandidateFilters("curse")
+    equal(filters.includeDispelTypes.Curse, true)
+    equal(filters.excludeSpellIDs[980], true, "your Banes are still left out")
+    assert(tracker:SmartCurseBody(), "\"! Curse\" stays")
+    cast(state, "Grunt", 603, "c1")
+    equal(store.lastBane, "Curse of Doom", "for when it is on again")
 end)
 
 function castLines(row)

@@ -308,6 +308,75 @@ function DyresToolkit.LockCast(targetName, opts)
     return nil, nil, look
 end
 
+-- The aura confirm's two readers, for the DoT tracker (2.10.1, which tells the
+-- whole story) and the control tracker.
+
+-- Each live mob you can attack with the cast's name on your target, focus, or
+-- mouseover (those of the lock's units), once, plus the lock's own mob (it may
+-- be a corpse): {key = MobKey, plate = its plate token or nil}.
+function ns.CastCandidates(target, guid, lockUnit, lock)
+    local list = {}
+    if IsSecret(target) or type(target) ~= "string" then
+        return list
+    end
+    local function Add(key, plate)
+        for _, known in ipairs(list) do
+            if known.key == key or (plate and known.plate == plate) then
+                return
+            end
+        end
+        list[#list + 1] = {key = key, plate = plate}
+    end
+    if guid then
+        Add(guid, DyresToolkit.KeyPlate(guid) or (lockUnit and DyresToolkit.PlateToken(lockUnit)) or nil)
+    end
+    -- Only the units a cast can go to: target, focus, mouseover. A pack of
+    -- same-named mobs on plates must not make every cast wait (WTF's test: a
+    -- cast at your target with a twin on a plate lists it at once).
+    for _, unit in ipairs(type(lock.units) == "table" and lock.units or {}) do
+        if (unit == "target" or unit == "focus" or unit == "mouseover") and UnitExists(unit)
+                and ReadName(unit) == target and not IsDead(unit) then
+            local hostile = Hostile(unit, lock.secretHostile)
+            local key = ReadGUID(unit) or (lock.plateKey and DyresToolkit.MobKey(unit)) or nil
+            if hostile and key then
+                Add(key, DyresToolkit.PlateToken(unit))
+            end
+        end
+    end
+    return list
+end
+
+-- "added" when this UNIT_AURA adds an aura that may be one of yours in ids
+-- ({[spell ID] = anything}), else "other". A secret is never indexed or
+-- compared: only issecretvalue.
+function ns.AuraChange(info, ids)
+    if IsSecret(info) or type(info) ~= "table" then
+        return "other"
+    end
+    local added = info.addedAuras
+    if IsSecret(added) then
+        return "added"
+    end
+    if type(added) ~= "table" then
+        return "other"
+    end
+    for _, aura in ipairs(added) do
+        if IsSecret(aura) then
+            return "added"
+        end
+        if type(aura) == "table" then
+            local id, source = aura.spellId, aura.sourceUnit
+            if IsSecret(id) or IsSecret(source) then
+                return "added"
+            end
+            if ids[id] and source == "player" then
+                return "added"
+            end
+        end
+    end
+    return "other"
+end
+
 -- focusWorks ----------------------------------------------------------------------
 
 -- Whether this client has a focus target (rule from WTF and MTF; Dyre, WTF

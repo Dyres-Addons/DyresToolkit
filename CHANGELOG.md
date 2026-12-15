@@ -4,6 +4,13 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.29.0
+### Features
+- Dyre's Debuff Tracker can now turn tracking on or off for each of your DoTs. This is what its new "Track" checkboxes use.
+
+### Fixes
+- Fear timers with two mobs of the same name now each show their own time. Before, when you feared a second mob, the Focus box kept counting the first mob's Fear, so both bars showed the same number. And if you feared your target while your focus had the same name, the second mob could get no bar at all.
+
 ## 2.28.0
 ### Features
 - New **Show nameplates farther away** switch on the Dyre's AddOns page. Turn it on and nameplates show out to 80 yards instead of the game's usual 41 or 45, so your DoT dots and Dyre's Quest Targeting reach mobs farther away. Turn it off and your old distance comes back. It's saved for each character, and you can flip the same switch from Dyre's Quest Targeting or Dyre's Debuff Tracker too.

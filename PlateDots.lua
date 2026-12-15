@@ -23,7 +23,8 @@ local MAX_NAMEPLATE_UNITS = 40
 --             show only while it owns its class's DoTs
 --   store     the owner's saved table, read live: enabled, plateDots (on),
 --             plateDotsOffset (height above the plate), plateDotsOpacity
---             (percent), onPlates ({[key] = true})
+--             (percent), onPlates ({[key] = true}), track ({[key] = false}:
+--             no dot, DotTracker's TRACKER_TRACK)
 --   slots     function() -> the slots in display order (default the
 --             tracker's class slots, in store.order)
 --   color     function(key) -> r, g, b (default the slot's color)
@@ -42,12 +43,13 @@ function DyresToolkit.CreatePlateDots(spec)
     local Color = spec.color or function(key) return tracker:SlotColor(key) end
 
     -- The dots shown, in order: slots whose spells you know and that you
-    -- chose for nameplates.
+    -- chose for nameplates, without those you do not track (TRACKER_TRACK).
     local function KnownDots()
         local known = {}
         local onPlates = type(store.onPlates) == "table" and store.onPlates or {}
         for _, slot in ipairs(Slots()) do
-            if tracker:KnowsSlot(slot.key) and onPlates[slot.key] then
+            if tracker:KnowsSlot(slot.key) and onPlates[slot.key]
+                    and not (type(store.track) == "table" and store.track[slot.key] == false) then
                 known[#known + 1] = slot
             end
         end
