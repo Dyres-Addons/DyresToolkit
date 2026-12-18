@@ -10,8 +10,8 @@ end
 
 local ADDON = "DyresToolkit"
 local RUNTIME = {"Core.lua", "Bindings.lua", "Layout.lua", "Widgets.lua", "Settings.lua", "Profiles.lua", "Minimap.lua", "Auras.lua", "Units.lua",
-    "Procs.lua", "HealthBars.lua", "Spells.lua", "Macros.lua", "Announce.lua", "ClassData.lua", "Owners.lua",
-    "Control.lua", "DotTracker.lua", "PlateDots.lua", "DotPredict.lua", "Weapons.lua"}
+    "ArcRing.lua", "Procs.lua", "HealthBars.lua", "Spells.lua", "Macros.lua", "Announce.lua", "ClassData.lua", "Owners.lua",
+    "Control.lua", "DotTracker.lua", "PlateDots.lua", "DotPredict.lua", "Weapons.lua", "StackCounter.lua"}
 local tests = {}
 
 local function test(name, body)
@@ -692,6 +692,15 @@ test("one Dyre's AddOns home, with each AddOn's page under it", function()
     equal(mark and mark.default, 32, "the grid size slider has its gold default mark")
     equal(mark.min, 8)
     equal(mark.max, 128)
+    -- 2.30.0 (Dyre, 2026-12-17: "Add it"): the arc ring's size on the home page too.
+    local arcSize = state.settings.DYRE_DYRESTOOLKIT_ARCRING_SCALE_HOME
+    equal(arcSize ~= nil, true, "Arc size on the home page")
+    equal(arcSize.name, "Arc size")
+    equal(arcSize.get(), 100, "read without making the ring")
+    equal(rawget(state.env, "DyresToolkitCharDB"), nil, "no per-character table for a character with no arcs")
+    arcSize.set(120)
+    equal(state.env.DyresToolkitCharDB.arcRing.scale, 120, "moving it makes the ring")
+    equal(arcSize.get(), 120)
 end)
 
 test("an AddOn may ask for its page before the toolkit's own login", function()
@@ -961,6 +970,37 @@ test("ResetWidgets puts an AddOn's widgets back, and only that AddOn's", functio
     equal(theirs.position.x, 20, "another AddOn's widget stays")
     equal(#toolkit.Widgets("MageToolsForever"), 1)
     equal(b.anchor[4], 20)
+end)
+
+test("widgets 2.30.0: a default place on another frame, once it exists, until a drag", function()
+    local state = fixture()
+    local toolkit = state.toolkit
+    local onTop = {point = "BOTTOM", relativePoint = "TOP", x = 0, y = 0, relativeTo = "SwingFrame",
+        fallback = {point = "CENTER", relativePoint = "CENTER", x = 0, y = -150}}
+    local store = {}
+    local counter = toolkit.CreateWidget(barSpec(store, {key = "combo", point = onTop}))
+    equal(counter.anchor[2], state.UIParent, "no such frame yet: the fallback")
+    equal(counter.anchor[5], -150)
+    local swing = newFrame(state, 0, 0, 220, 60)
+    state.env.SwingFrame = swing
+    toolkit.CreateWidget(barSpec({}, {addon = "DyresCombatTools", key = "swing", name = "SwingFrame",
+        frame = swing}))
+    equal(counter.anchor[1], "BOTTOM", "made later, it moves onto that frame")
+    equal(counter.anchor[2], swing)
+    equal(counter.anchor[3], "TOP")
+    counter:SetSetting("scale", 150)
+    equal(counter.scale, 1.5)
+    equal(counter.anchor[2], swing, "a size change keeps it on that frame")
+    equal(store.position, nil, "and saves no place")
+    toolkit.Unlock()
+    toolkit.BeginDrag(counter)
+    counter.x, counter.y = 700, 300
+    toolkit.EndDrag(counter)
+    equal(store.position.x, 700, "a drag saves a place")
+    toolkit.ResetWidgets("MageToolsForever")
+    equal(counter.anchor[2], swing, "Reset position: back on that frame")
+    local later = toolkit.CreateWidget(barSpec({}, {key = "later", point = onTop}))
+    equal(later.anchor[2], swing, "made after the frame: on it at once")
 end)
 
 test("AddWidgetSettings adds a slider for each size, wired to the widget", function()
@@ -1612,9 +1652,9 @@ test("the TOC loads the libraries, then the runtime, in order", function()
     end
     equal(table.concat(files, ","), "Libs\\LibStub\\LibStub.lua,Libs\\CallbackHandler-1.0\\CallbackHandler-1.0.lua,"
         .. "Libs\\LibDataBroker-1.1\\LibDataBroker-1.1.lua,Libs\\LibDBIcon-1.0\\LibDBIcon-1.0.lua,"
-        .. "Core.lua,Bindings.lua,Layout.lua,Widgets.lua,Settings.lua,SettingsTemplates.xml,Profiles.lua,Minimap.lua,Auras.lua,Units.lua,Procs.lua,HealthBars.lua,"
+        .. "Core.lua,Bindings.lua,Layout.lua,Widgets.lua,Settings.lua,SettingsTemplates.xml,Profiles.lua,Minimap.lua,Auras.lua,Units.lua,ArcRing.lua,Procs.lua,HealthBars.lua,"
         .. "Spells.lua,Macros.lua,Announce.lua,ClassData.lua,Owners.lua,Control.lua,DotTracker.lua,"
-        .. "PlateDots.lua,DotPredict.lua,Weapons.lua")
+        .. "PlateDots.lua,DotPredict.lua,Weapons.lua,StackCounter.lua")
 end)
 
 -- Shared code for trackers (2.4.0) -------------------------------------------------
@@ -3704,6 +3744,11 @@ local function uiFrame(state, kind, name, parent, template)
     frame.level = 1
     function frame:GetFrameLevel() return self.level end
     function frame:SetFrameLevel(level) self.level = level end
+    -- Size reads, for a widget whose content size changes (the arc ring).
+    function frame:GetScale() return self.scale or 1 end
+    function frame:GetWidth() return self.width or 0 end
+    function frame:GetHeight() return self.height or 0 end
+    function frame:GetNumPoints() return 0 end
     function frame:UnregisterAllEvents() self.events = {} end
     function frame:CreateFontString()
         local text = stub()
@@ -6696,7 +6741,8 @@ test("settings sections 2.17.0: AddProcSettings and AddWidgetSettings map variab
     local rows = state.toolkit.AddProcSettings(category, layout, handle, {variable = host, keys = {"missilebarrage"}})
     equal(rows.missilebarrage ~= nil, true, "the kept key has rows")
     equal(state.settings[host(own)] ~= nil, true, "the host's page: the mapped name")
-    equal(state.settings[host("DYRE_DYRESSHIELDSUP_PROCARCS_SCALE")] ~= nil, true, "the arc size slider is mapped too")
+    equal(state.settings[host("DYRE_DYRESTOOLKIT_ARCRING_SCALE_DYRESSHIELDSUP_PROCS")] ~= nil, true,
+        "the arc ring's size slider is mapped too")
     equal(state.toolkit.AddProcSettings(category, layout, handle, {variable = host, keys = {"nightfall"}}), nil,
         "no kept key: no rows")
 end)
@@ -7201,7 +7247,7 @@ test("proc cues: without the talent, no arcs, no sound, no aura read, and the ro
         equal(rows.missilebarrage[part].modify(), false, part .. " greyed")
     end
     contains(rows.missilebarrage.arc.tooltip(), "Greyed out: you have not learned Missile Barrage yet.")
-    equal(state.settings.DYRE_DYRESSHIELDSUP_PROCARCS_SCALE ~= nil, true, "the size slider is listed too")
+    equal(state.settings.DYRE_DYRESTOOLKIT_ARCRING_SCALE_DYRESSHIELDSUP_PROCS ~= nil, true, "the ring's size slider is listed too")
     state.buffs["Missile Barrage"] = {spellId = PROC_NEW}
     emit(state, "UNIT_AURA", "player")
     equal(db.procIDs.missilebarrage, nil)
@@ -7229,10 +7275,11 @@ test("proc cues: two containers, left and right, each with its own set of the na
     procWorld(state, {talents = {[PROC_TALENT] = true}})
     local handle, _, rows = procAddon(state)
     local frame = handle.Frame()
-    equal(frame.dyre.widgetKey, "procarcs", "a toolkit widget")
-    equal(frame.dyre.title, "Proc arcs")
-    equal(frame.dyre.mouseMode, "unlocked")
-    equal(frame.parent, state.UIParent)
+    local widget = handle.Widget()
+    equal(widget.dyre.widgetKey, "arcring", "the arc ring is the widget (2.30.0)")
+    equal(widget.dyre.title, "Arcs")
+    equal(widget.dyre.mouseMode, "unlocked")
+    equal(frame.parent, state.toolkit.ArcLane("procs").frame, "in the procs lane")
     equal(frame:IsShown(), true)
     local left, right = handle.Container("missilebarrage", "left"), handle.Container("missilebarrage", "right")
     equal(state.containersMade, 2, "two containers for one proc")
@@ -7258,8 +7305,8 @@ test("proc cues: two containers, left and right, each with its own set of the na
     equal(leftBar.point[1], "RIGHT")
     equal(rightBar.point[1], "LEFT")
     equal(leftBar.point[4], -rightBar.point[4], "mirrored about the center")
-    equal(math.abs(frame.dyre.contentWidth - 2 * (leftBar.width - leftBar.point[4])) < 1e-9, true,
-        "the widget holds both arcs")
+    equal(math.abs(frame.width - 2 * (leftBar.width - leftBar.point[4])) < 1e-9, true,
+        "the lane's frame holds both arcs")
     -- The rows: shown, named, with the proc's tooltip, the sound under its switch.
     equal(rows.header:IsShown(), true)
     local arc, sound, choice = rows.missilebarrage.arc, rows.missilebarrage.sound, rows.missilebarrage.choice
@@ -7276,7 +7323,7 @@ test("proc cues: two containers, left and right, each with its own set of the na
     equal(choice.parent, sound, "nested under the sound switch")
     equal(choice.soundMenu, "aura", "Dyre's Sounds' aura sounds")
     equal(choice.options().filter, "aura")
-    equal(state.settings.DYRE_DYRESSHIELDSUP_PROCARCS_SCALE.name, "Proc arc size")
+    equal(state.settings.DYRE_DYRESTOOLKIT_ARCRING_SCALE_DYRESSHIELDSUP_PROCS.name, "Arc size")
     -- The switches write the AddOn's own table.
     state.settings[PROC_VARIABLE .. "ARC"].set(false)
     equal(left.shown, false)
@@ -7575,10 +7622,10 @@ test("proc cues: unlocked, both sample arcs show in the proc's color; the widget
     end
     table.sort(paths)
     equal(table.concat(paths, " "), OWN_ART .. "Frost " .. OWN_ART .. "FrostLeft")
-    db.procs.position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 10, y = 20}
+    state.env.DyresToolkitCharDB.arcRing.position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 10, y = 20}
     equal(handle.ResetPosition(), true)
-    equal(db.procs.position, nil)
-    equal(handle.Widget(), handle.Frame())
+    equal(state.env.DyresToolkitCharDB.arcRing.position, nil, "the ring's place")
+    equal(handle.Widget(), state.toolkit.ArcRingWidget())
     equal(#handle.List(), 1)
     equal(handle.Preview("missilebarrage"), true)
     state.combat = true
@@ -7804,8 +7851,8 @@ test("proc cues 2.25.0: art with its own size fits its region and the widget; a 
     equal(right.point[1], "LEFT")
     equal(right.point[4], -12, "the ring center on the widget's center")
     equal(left.point[4], 12)
-    equal(handle.Frame().dyre.contentWidth, 2 * (193 - 12), "the widget holds the largest art")
-    equal(handle.Frame().dyre.contentHeight, 386)
+    equal(handle.Frame().width, 2 * (193 - 12), "the lane's frame holds the largest art")
+    equal(handle.Frame().height, 386)
     -- Another look re-fits the arcs it re-skins.
     db.procs.look = {missilebarrage = "plain"}
     handle.Apply()
@@ -7953,6 +8000,323 @@ test("weapon enchant 2.21.0: /dyre weapon prints the raw read; no polling in the
         if not line:match("^%s*%-%-") then
             for _, word in ipairs({"OnUpdate", "NewTicker", "COMBAT_LOG_EVENT"}) do
                 equal(line:find(word, 1, true), nil, "Weapons.lua: " .. word)
+            end
+        end
+    end
+end)
+
+
+-- Stack counters (StackCounter.lua, 2.30.0) -----------------------------------------
+
+-- The proc client plus timers, duration objects, step curves, and a power
+-- whose percent the client gives through a curve.
+local function stackWorld(state, options)
+    options = options or {}
+    local env = procWorld(state, {era = options.era})
+    -- Size reads for a widget whose content size changes (SetContentSize).
+    local make = env.CreateFrame
+    env.CreateFrame = function(...)
+        local frame = make(...)
+        frame.GetScale = function(self) return self.scale or 1 end
+        frame.GetWidth = function(self) return self.width or 0 end
+        frame.GetHeight = function(self) return self.height or 0 end
+        frame.GetNumPoints = function(self) return 0 end
+        return frame
+    end
+    state.timers = {}
+    env.C_Timer = {After = function(delay, fn) state.timers[#state.timers + 1] = {at = state.now + delay, fn = fn} end}
+    env.Enum.StatusBarInterpolation = {Immediate = 0}
+    env.Enum.LuaCurveType = {Step = 1}
+    env.C_DurationUtil = {CreateDuration = function()
+        local duration = {}
+        function duration:SetTimeFromStart(start, seconds) self.start, self.seconds = start, seconds end
+        return duration
+    end}
+    state.power = 0
+    env.UnitPowerMax = function() return 5 end
+    env.C_CurveUtil = {CreateCurve = function()
+        local curve = {points = {}}
+        function curve:SetType(kind) self.kind = kind end
+        function curve:AddPoint(x, y) self.points[#self.points + 1] = {x, y} end
+        function curve:Evaluate(x)
+            local y = 0
+            for _, point in ipairs(self.points) do
+                if x >= point[1] then y = point[2] end
+            end
+            return y
+        end
+        return curve
+    end}
+    env.UnitPowerPercent = function(_, _, _, curve)
+        state.percentCalls = (state.percentCalls or 0) + 1
+        return curve:Evaluate(state.power / 5)
+    end
+    return env
+end
+
+local function stackCounter(state, extra)
+    extra = extra or {}
+    local cells = extra.cells or 5
+    local store = state.toolkit.SanitizeStackCounter(extra.saved, cells, extra.target or 2)
+    local counter, missing = state.toolkit.CreateStackCounter({addon = "DyresBuffReminders", key = "arcaneblast",
+        title = "Arcane Blast", store = store, cells = cells, aura = extra.aura, power = extra.power})
+    return counter, store, missing
+end
+
+-- Which textures of a value feed are lit: "color:index" for alpha 1.
+local function lit(counter)
+    local list = {}
+    for _, entry in ipairs(counter.build.textures) do
+        if entry.texture.alpha == 1 then
+            list[#list + 1] = entry.from
+        end
+    end
+    return table.concat(list, ",")
+end
+
+test("stack counter: saved settings are repaired, the target within the cells", function()
+    local state = fixture()
+    stackWorld(state)
+    local toolkit = state.toolkit
+    local store = toolkit.SanitizeStackCounter(nil, 4, 2)
+    equal(store.theme, "bar")
+    equal(store.side, "left")
+    equal(store.target, 2)
+    store = toolkit.SanitizeStackCounter({theme = "arcDown", side = "right", target = 9, position = {x = 1}}, 4, 2)
+    equal(store.theme, "arcDown")
+    equal(store.side, "right")
+    equal(store.target, 4, "clamped to the cells")
+    equal(store.position.x, 1, "other keys stay")
+    store = toolkit.SanitizeStackCounter({theme = "wavy", side = "up", target = "x"}, 5, 5)
+    equal(store.theme, "bar")
+    equal(store.side, "left")
+    equal(store.target, 5, "the class default")
+end)
+
+test("stack counter: the aura feed gates each cell and color in its own container, no spell IDs", function()
+    local state = fixture()
+    stackWorld(state)
+    local counter = stackCounter(state, {cells = 4, target = 2,
+        aura = {filter = "HARMFUL|PLAYER", candidateFilters = {maxDuration = 18}}})
+    equal(counter.Kind(), "aura")
+    local containers = counter.build.containers
+    equal(#containers, 12, "4 cells in 3 colors")
+    local gates = {}
+    for _, container in ipairs(containers) do
+        equal(#container.slots, 1, "one slot per container")
+        local slot = container.slots[1]
+        equal(slot.filter, "HARMFUL|PLAYER")
+        equal(slot.ids, nil, "no spell IDs: the engine refuses them for a harmful aura on you")
+        equal(container.unit, "player")
+        local options = slot.button.applicationOptions
+        equal(options.minApplications, options.maxApplications)
+        gates[#gates + 1] = slot.key:match("_(%a+_%d)$") .. "=" .. options.minApplications
+    end
+    equal(table.concat(gates, ","), "under_1=1,under_2=2,under_3=3,under_4=4,at_1=2,at_2=2,at_3=3,at_4=4,"
+        .. "above_1=3,above_2=3,above_3=3,above_4=4")
+    equal(counter.build.timer.parent, counter.build.holder,
+        "the timer is on our own frame: frames under an engine button are forbidden")
+end)
+
+test("stack counter: at the most stacks as the target there is no 'above' color", function()
+    local state = fixture()
+    stackWorld(state)
+    local counter = stackCounter(state, {cells = 5, target = 5,
+        aura = {filter = "HARMFUL|PLAYER", candidateFilters = {maxDuration = 18}}})
+    equal(#counter.build.containers, 10, "5 cells in 2 colors")
+end)
+
+test("stack counter: no aura engine (Classic Era) means no aura feed; the value feed still works", function()
+    local state = fixture()
+    stackWorld(state, {era = true})
+    local counter, _, missing = stackCounter(state, {aura = {filter = "HARMFUL|PLAYER", candidateFilters = {}}})
+    equal(counter, nil)
+    contains(missing, "CustomAuraContainerTemplate")
+    counter = stackCounter(state, {cells = 5, target = 5})
+    equal(counter.Kind(), "value")
+end)
+
+test("stack counter: a readable value lights each texture from its threshold", function()
+    local state = fixture()
+    stackWorld(state)
+    local counter = stackCounter(state, {cells = 5, target = 2})
+    equal(lit(counter), "", "nothing at first")
+    counter.SetValue(1)
+    equal(lit(counter), "1", "under: cell 1")
+    counter.SetValue(2)
+    equal(lit(counter), "1,2,2,2", "under cells 1 and 2, at cells 1 and 2")
+    counter.SetValue(4)
+    equal(lit(counter), "1,2,3,4,2,2,3,4,3,3,3,4", "every color through cell 4")
+    counter.SetValue(0)
+    equal(lit(counter), "")
+end)
+
+test("stack counter: a secret value goes through the power curves, never compared", function()
+    local state = fixture()
+    stackWorld(state)
+    local counter = stackCounter(state, {cells = 5, target = 5, power = {unit = "player", powerType = 4}})
+    state.power = 3
+    equal(counter.SetValue(SECRET), true)
+    equal(lit(counter), "1,2,3", "under: cells 1 to 3; 'at' needs 5")
+    equal(state.percentCalls, 10, "one percent read per texture")
+    state.power = 5
+    counter.SetValue(SECRET)
+    equal(lit(counter), "1,2,3,4,5,5,5,5,5,5")
+    local plain = stackCounter(state, {cells = 5, target = 5})
+    equal(plain.SetValue(SECRET), false, "no power: a secret changes nothing")
+end)
+
+test("stack counter: the value feed shows only while active; the preview shows while unlocked", function()
+    local state = fixture()
+    stackWorld(state)
+    local counter = stackCounter(state, {cells = 5, target = 5})
+    equal(counter.build.holder.shown, false, "inactive at first")
+    counter.SetActive(true)
+    equal(counter.build.holder.shown, true)
+    counter.SetActive(false)
+    equal(counter.build.holder.shown, false)
+    equal(counter.build.preview.shown, false)
+    counter.SetPreview(true)
+    equal(counter.build.preview.shown, true)
+end)
+
+test("stack counter: the timer runs from the given start and hides at its end", function()
+    local state = fixture()
+    stackWorld(state)
+    local counter = stackCounter(state, {cells = 4, target = 2,
+        aura = {filter = "HARMFUL|PLAYER", candidateFilters = {maxDuration = 18}}})
+    local bar = counter.build.timer
+    equal(bar.shown, false)
+    equal(counter.StartTimer(18, state.now - 3), true)
+    equal(bar.shown, true)
+    local duration = bar.calls.SetTimerDuration[1]
+    equal(duration.start, state.now - 3)
+    equal(duration.seconds, 18)
+    equal(bar.calls.SetTimerDuration[3], 1, "remaining time")
+    advance(state, 14)
+    equal(bar.shown, true)
+    advance(state, 1)
+    equal(bar.shown, false, "18 s after the start")
+    counter.StartTimer(18)
+    counter.StopTimer()
+    equal(bar.shown, false)
+end)
+
+test("stack counter: a rebuild in combat waits; the arc themes use the crescent art", function()
+    local state = fixture()
+    stackWorld(state)
+    local counter, store = stackCounter(state, {cells = 4, target = 2,
+        aura = {filter = "HARMFUL|PLAYER", candidateFilters = {maxDuration = 18}}})
+    local first = counter.build
+    store.theme, store.side, store.target = "arcUp", "right", 3
+    state.combat = true
+    equal(counter.Rebuild(), false, "no engine containers in combat")
+    equal(counter.build, first)
+    state.combat = false
+    emit(state, "PLAYER_REGEN_ENABLED")
+    equal(counter.build ~= first, true, "built at combat's end")
+    equal(first.content.shown, false, "the old frames are hidden")
+    equal(first.containers[1].unit, "none")
+    local gate = counter.build.containers[1].slots[1].button.applicationBar
+    local art = gate.textures[1].texture
+    contains(art, "StackArc")
+    equal(art:find("Left", 1, true), nil, "the right side's art")
+    equal(#counter.build.containers, 12, "4 cells, target 3: under, at, and above (from 4)")
+    store.theme = "arcDown"
+    counter.Rebuild()
+    equal(counter.build.timer.calls.SetReverseFill, nil, "no reversed timer: it drew the wrong part of the art")
+end)
+
+test("arc ring: lanes nest from the inside; a lane that is off takes no room", function()
+    local state = fixture()
+    stackWorld(state)
+    local toolkit = state.toolkit
+    local counterLane = toolkit.ArcLane("counter")
+    local shields, procs = toolkit.ArcLane("shields"), toolkit.ArcLane("procs")
+    equal(toolkit.ArcLane("nonsense"), nil)
+    equal(toolkit.ArcRingReport(), "counter off x1.00, shields off x1.00, procs off x1.00")
+    equal(toolkit.ArcRingWidget().shown, false, "no lane on: no Arcs box, also in layout mode")
+    equal(toolkit.ArcRingInUse(), false)
+    procs:SetActive(true)
+    equal(toolkit.ArcRingWidget().shown, true)
+    equal(toolkit.ArcRingInUse(), true)
+    equal(procs:Scale(), 1, "alone: its own size")
+    shields:SetActive(true)
+    equal(math.abs(procs:Scale() - 143 / 122) < 1e-9, true, "past the shields: 140 + 3")
+    counterLane:SetActive(true)
+    equal(shields:Scale(), 1, "the shields at their own size, outside the counter")
+    shields:SetActive(false)
+    equal(procs:Scale(), 1, "the shields off: the procs move back in")
+    local widget = toolkit.ArcRingWidget()
+    equal(widget.dyre.widgetKey, "arcring")
+    equal(widget.dyre.contentWidth, 324, "2 x the outermost lane")
+    state.combat = true
+    counterLane:SetActive(false)
+    equal(counterLane.active, false)
+    equal(toolkit.ArcRingReport():find("counter off", 1, true) ~= nil, true)
+    shields:SetActive(true)
+    equal(procs:Scale(), 1, "in combat the layout waits")
+    state.combat = false
+    emit(state, "PLAYER_REGEN_ENABLED")
+    equal(math.abs(procs:Scale() - 143 / 122) < 1e-9, true, "laid out at combat's end")
+end)
+
+test("arc ring: the first lane request takes the proc arcs' place and size, once", function()
+    local state = fixture()
+    stackWorld(state)
+    local toolkit = state.toolkit
+    toolkit.ArcLane("procs", {adopt = {position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 5, y = 6},
+        scale = 120}})
+    local saved = state.env.DyresToolkitCharDB.arcRing
+    equal(saved.position.x, 5)
+    equal(saved.scale, 120)
+    equal(saved.adopted, true)
+    toolkit.ArcLane("procs", {adopt = {position = {x = 99, y = 99}, scale = 50}})
+    equal(saved.position.x, 5, "once")
+    equal(saved.scale, 120)
+end)
+
+test("stack counter: an arc theme draws in the ring's counter lane; Both draws two sides", function()
+    local state = fixture()
+    stackWorld(state)
+    local counter, store = stackCounter(state, {cells = 4, target = 2, saved = {theme = "arcUp", side = "both"},
+        aura = {filter = "HARMFUL|PLAYER", candidateFilters = {maxDuration = 18}}})
+    local lane = state.toolkit.ArcLane("counter")
+    equal(counter.widget.shown, false, "the bar's widget hides")
+    equal(lane.active, true, "the lane takes room")
+    equal(#counter.build.parts, 2)
+    equal(counter.build.parts[1].content.parent, lane.frame)
+    equal(counter.build.parts[1].content.point[1], "RIGHT", "left side: its flat side toward the center")
+    equal(counter.build.parts[2].content.point[1], "LEFT")
+    equal(#counter.build.containers, 24, "4 cells, 3 colors, 2 sides")
+    equal(#counter.build.timers, 2)
+    counter.SetEnabled(false)
+    equal(lane.active, false, "off: no room in the ring")
+    equal(counter.build.holder.shown, false)
+    counter.SetEnabled(true)
+    store.theme = "bar"
+    counter.Rebuild()
+    equal(counter.widget.shown, true)
+    equal(lane.active, false, "the bar takes no lane")
+    equal(#counter.build.parts, 1)
+end)
+
+test("stack counter: the bar is as long as the swing timer's default and 12 units high, for any cell count", function()
+    for _, cells in ipairs({4, 5}) do
+        local state = fixture()
+        stackWorld(state)
+        local counter = stackCounter(state, {cells = cells, target = 2})
+        equal(counter.widget.dyre.contentWidth, 220, cells .. " cells: Swing.lua's default width")
+        equal(counter.widget.dyre.contentHeight, 12, "8 high cells, a 2 gap, a 2 timer strip")
+    end
+end)
+
+test("stack counter: no OnUpdate, no polling, and no secret compared in StackCounter.lua", function()
+    local text = assert(io.open("StackCounter.lua")):read("*a")
+    for line in text:gmatch("[^\n]+") do
+        if not line:match("^%s*%-%-") then
+            for _, word in ipairs({"OnUpdate", "NewTicker", "COMBAT_LOG_EVENT", "SetRaidTarget"}) do
+                equal(line:find(word, 1, true), nil, "StackCounter.lua: " .. word)
             end
         end
     end

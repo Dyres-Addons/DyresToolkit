@@ -4,6 +4,11 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.30.0
+### Features
+- New stack counter for Dyre's Buff Reminders: a row of cells, or an arc beside your character, that fills as your stacks build. It turns blue under the target you pick, green at it, and red above it.
+- All the arcs around your character now share one frame. Move and size it once in layout mode, and the proc arcs and the stack counter's arcs each keep their own ring, so they never overlap. It starts where your proc arcs were. Set its size with **Arc size** on the Dyre's AddOns page, or on any page that has arcs. Its place and size go with your profile and with Copy layout.
+
 ## 2.29.0
 ### Features
 - Dyre's Debuff Tracker can now turn tracking on or off for each of your DoTs. This is what its new "Track" checkboxes use.

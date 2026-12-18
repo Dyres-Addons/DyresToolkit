@@ -286,9 +286,10 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(header=data[:18]), self.assertRaises(ValueError):
                 builder._validate_tga("icon.tga", data)
         self.assertEqual(builder.MEDIA_FILES, ("Textures/Stripes.tga", "Textures/ProcArc.tga",
-                                               "Textures/ProcArcLeft.tga"))
+                                               "Textures/ProcArcLeft.tga", "Textures/StackArc.tga",
+                                               "Textures/StackArcLeft.tga"))
         self.assertEqual(sorted(path.name for path in (ROOT / "Textures").iterdir()),
-                         ["ProcArc.tga", "ProcArcLeft.tga", "Stripes.tga"])
+                         ["ProcArc.tga", "ProcArcLeft.tga", "StackArc.tga", "StackArcLeft.tga", "Stripes.tga"])
         for name in builder.MEDIA_FILES:
             builder._validate_tga(name, (ROOT / name).read_bytes())
         path, _ = self.build()

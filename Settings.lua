@@ -551,6 +551,12 @@ function ns.InitializeSettings()
     end
     ns.AddDefaultTick(Settings.CreateSlider(home, size, options, "The space between grid lines."),
         {min = ns.GRID_MIN, max = ns.GRID_MAX, default = ns.DEFAULT_GRID})
+    -- The arc ring's size (2.30.0; Dyre, 2026-12-17: "Add it"), here too, next
+    -- to layout mode: one place for it, also for a player whose arcs come
+    -- from several AddOns. Greyed while no AddOn draws an arc.
+    if type(DyresToolkit.AddArcRingHomeSettings) == "function" then
+        DyresToolkit.AddArcRingHomeSettings(home)
+    end
     Flag("DYRE_MINIMAP", "Minimap button", function() return not ns.db.minimap.hide end, ns.SetMinimapShown,
         "Shows the Dyre's AddOns button on the minimap.")
     Flag("DYRE_WELCOME", "Welcome messages at login", function() return ns.db.welcome end, ns.SetWelcome,

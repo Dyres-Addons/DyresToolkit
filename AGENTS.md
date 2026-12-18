@@ -211,6 +211,125 @@ Aspect bar, DCT tank bar). Widgets.lua; CONTRACT stays 2
   Layout row registered for that widget. On the outline, never on the bar's
   own (secure) buttons, whose clicks cast spells. Look not yet seen in game.
 
+### Arc ring (unreleased, 2.30.0; Dyre, 2026-12-17, vmem #39312)
+
+Dyre: "What if the toolkit managed a shared 'Arc rendering widget' that the
+user places one time, and every 'arc' shaped 'thing' gets a 'lane'... the
+user has one box to move, position, and size"; then "Yes to all", and
+scaling the ring "scale[s] the whole set together". ArcRing.lua;
+`ARC_RING_VERSION` 1 is the feature test.
+
+- One widget per character ("Arcs", key `arcring`, store
+  `DyresToolkitCharDB.arcRing`), centered on the caster at (0, -20). The
+  first `ArcLane` call with `adopt = {position, scale}` (the proc arcs' old
+  widget values) gives the ring its place and size once (`adopted`).
+- Lanes, fixed order inside to outside, own size at 100% in units from the
+  center: counter 51-86 (StackCounter.lua's arcs and timer), shields 89-140
+  (DSU's ring: its art 71-112 texels at 160 units), procs 122-162 (Procs.lua's
+  art). `DyresToolkit.ARC_RING_LANES` lists them.
+- Layout: an active lane starts at least 3 units past the active lane inside
+  it; its frame's scale grows until it does, never below 1. Inactive lanes
+  take no room. `lane:SetActive(on)` only from settings (a switch, a talent,
+  the owner), never for an arc showing or hiding; the layout goes through
+  `OutOfCombat` (engine containers hang under lane frames).
+- A lane's frame is ours: 2 x outer square, centered on the ring. Draw on it
+  relative to its CENTER at the art's own size. `lane:OnUnlock(fn)` for
+  samples while unlocked.
+- `AddArcRingSettings(category, layout, {owner, variable, modify, watch})`:
+  the ring's size row ("Arc size") and Reset on any page; `owner` makes each
+  page's variable its own (`DYRE_DYRESTOOLKIT_ARCRING_SCALE_<OWNER>`).
+- The home page (Dyre, 2026-12-17: "Add it") has "Arc size" after Grid
+  size (`AddArcRingHomeSettings`, `DYRE_DYRESTOOLKIT_ARCRING_SCALE_HOME`),
+  greyed while `ArcRingInUse()` is false. It reads the saved size without
+  making the ring (a character with no arcs gets no ring, no profile part,
+  and no DyresToolkitCharDB); moving it makes the ring. With no lane on, the
+  ring's widget hides, so layout mode shows no empty Arcs box.
+- Procs.lua: the proc arcs draw in the procs lane (its own widget,
+  `procarcs`, is gone); its lane is active while any proc's arc is on
+  (Refresh's `any`); `AddProcSettings` shows the ring's size row (owner
+  `<ADDON>_PROCS`). `handle.Widget()` is the ring.
+- Profiles (Dyre, 2026-12-17: "add the ring to layout copy"): the ring is a
+  profile part of its own, `DyresToolkitArcs` (title "Arcs"): current is
+  `DyresToolkitCharDB.arcRing`, sanitize keeps position, scale, and adopted,
+  layout paths {position} and {scale}, refresh `ReapplyWidgets`. Not the
+  name "DyresToolkit": before 2.16.0 that part held the toolkit's threat
+  settings, and old saved profiles may still carry it. Registered as the
+  ring is made, before its frames.
+
+### Stack counters (unreleased, 2.30.0; Dyre, 2026-12-17)
+
+Dyre: "a visual hard-to-miss Arcane Blast counter", and Rogues "need a nice
+combo point tracker for their current target too. Which I why I think it
+lives in Toolkit + DBR". The engine is here; Dyre's Buff Reminders owns the
+Mage, Rogue, and Druid features and their settings (vmem #39290). StackCounter.lua;
+`STACK_COUNTER_VERSION` 1 is the feature test.
+
+- `SanitizeStackCounter(saved, cells, defaultTarget)`: theme ("bar",
+  "arcUp", "arcDown"), side ("left", "right"), target (1 to cells); other
+  keys stay; the widget repairs place, scale, and opacity.
+- `CreateStackCounter(spec)`: spec addon, key, title, store, cells (1-10),
+  and a feed: `aura = {filter, candidateFilters, unit}` (the engine, Forever
+  only; else nil and what is missing), or none (value: the caller calls
+  `SetValue`), with `power = {unit, powerType}` for secret values. Returns
+  SetValue, SetActive (the value feed's visibility), StartTimer(seconds,
+  start), StopTimer, Rebuild, SetPreview, Kind, widget, build. Optional
+  `point`: the bar widget's default place; with `relativeTo` it falls back
+  to the counter's own place (below).
+- A default place on another frame (Widgets.lua; Dyre, 2026-12-17: the
+  combo point counter goes "right on the top edge of the swing-timer if
+  it's installed"): `CreateWidget`'s `point.relativeTo` names a global
+  frame (DBR passes `DyresCombatToolsSwingTimer`, BOTTOM on TOP). While
+  nothing is saved and that frame exists, the widget is anchored to it and
+  follows it; else `point.fallback` on UIParent. A widget made later with
+  that `name` re-places the waiting ones. Size and scale changes keep the
+  anchor and save nothing (no ResizeFromCenter, which would save a center);
+  a drag saves a place as always; Reset position and Copy layout's Defaults
+  (no place) put it back on the frame. DCT's swing timer grows from its top
+  edge, so its top stays put.
+- Colors fixed (Dyre: "build and get it functional, and then we can spice
+  it up"): blue under the target, green at it, red above it, a gold target
+  mark (`STACK_COUNTER_COLORS`). Each cell and color is its own texture and
+  shows from max(cell, gate) stacks: gate 1 under, target at, target + 1
+  above (none at the most stacks).
+- The aura feed: one engine container with one slot per texture, the
+  slot's application bar as a gate (min = max = the threshold). No spell
+  IDs: the engine refuses ID matching for a harmful aura on a friendly unit
+  (Blizzard_CustomAuraContainer.lua 79-85; Dyre's Stack Probe, 2026-12-17,
+  vmem #39293). The first texture's slot also holds the empty cells and the
+  target mark, so they hide with the aura. Frames under an engine button
+  are forbidden to AddOn code: never call a method on them after the
+  initializer (Dyre, 2026-12-17: the timer there gave "calling 'Hide' on
+  bad self" when its round ended). The timer is on our own holder frame. Containers are
+  made out of combat only (`OutOfCombat`); a rebuild in combat waits.
+- The value feed: plain textures. A readable number sets alpha 0 or 1; a
+  secret one with `power` goes through `UnitPowerPercent` with a step curve
+  per texture (DBR's low warnings' method); otherwise nothing changes.
+- The timer: a StatusBar with `SetTimerDuration` from a
+  `C_DurationUtil` duration (no OnUpdate), hidden by one `C_Timer.After` at
+  its end. The caller gives the start: Arcane Blast's aura duration restarts
+  with each stack while the debuff ends 18 s after the first cast, so the
+  engine's own duration bar is wrong for it. No duration API (Classic Era):
+  no timer.
+- Themes: the bar (220 units long, the swing timer's default width, for any
+  cell count, and 12 high: 8-high cells, a 2 gap, a 2-high timer strip;
+  Dyre, 2026-12-17: "the same size as ... the swing timer ... length wise,
+  but ... about half" as tall as the first build's 26 x 16 cells; it snaps
+  as any widget, for Dyre's swing timer; the counter's own widget) or the
+  arc, in the arc ring's counter lane (the widget hides; the ring's place
+  and size apply): Textures/StackArc.tga (a solid crescent,
+  make_proc_arcs.py "StackArc"; Dyre liked the arc's line at about 145% of
+  the first build, so the smaller lane draws it thicker), its outer edge 86
+  units out, side left, right, or both, fills from the bottom or the top,
+  its timer the proc arcs' line with its inner edge 51 units out.
+  `counter.SetEnabled(on)` from the AddOn's switch: off hides it and frees
+  its lane. An arc part takes the counter's opacity itself. The timer never
+  uses SetReverseFill: in client (Dyre, 2026-12-17) a reversed vertical fill
+  drew the bottom of the crescent at the top, out of line with the cells; it
+  drains from the top in both arc themes. The bar's default place is
+  (0, -150).
+- Not yet seen in game: the arc art bands, the timer crescent, the gold mark
+  on the arc, and the curve feed for secret combo points.
+
 ### Main-hand weapon enchants (unreleased, 2.21.0; Dyre, 2026-11-28)
 
 For Warlock Tools Forever's Spellstone and Firestone, which on Forever are

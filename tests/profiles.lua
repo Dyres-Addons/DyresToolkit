@@ -763,6 +763,32 @@ test("profiles: Copy layout copies widget places, sizes, orientation, and listed
     equal(entry.parts.DyresCombatTools.threatMode, "tank")
 end)
 
+test("profiles: the arc ring's place and size are a part of their own, and Copy layout carries them", function()
+    local account = {profiles = {["Alt - Forever"] = {class = "Mage", parts = {
+        DyresToolkitArcs = {position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 500, y = 200},
+            scale = 130, adopted = true},
+        -- Before 2.16.0 the toolkit's own part held threat settings: never the ring's.
+        DyresToolkit = {threatMode = "tank"},
+    }}}}
+    local state = ProfileFixture({noCombat = true, account = account})
+    state.toolkit.ArcRingWidget()
+    local parts = table.concat(state.toolkit.ProfileParts(), ",")
+    contains(parts, "DyresToolkitArcs")
+    equal(parts:find("DyresToolkit,", 1, true), nil, "not the old toolkit part's name")
+    local ring = state.env.DyresToolkitCharDB.arcRing
+    ring.position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 960, y = 520}
+    ring.scale = 100
+    local ok = state.profile:CopyLayoutFrom("Alt - Forever")
+    equal(ok, true)
+    equal(state.env.DyresToolkitCharDB.arcRing, ring, "written in place")
+    equal(ring.position.x, 500)
+    equal(ring.scale, 130)
+    ok = state.profile:CopyLayoutFrom(state.toolkit.PROFILE_DEFAULTS)
+    equal(ok, true)
+    equal(ring.position, nil, "Defaults: the ring's default place")
+    equal(ring.scale, 100, "the default size, written back by the widget")
+end)
+
 test("profiles: Copy layout from Defaults, from a named profile, and its refusals", function()
     local state = ProfileFixture({noCombat = true})
     local live = {threatMode = "tank", plateX = 12, frame = {scale = 140, position = {x = 5}}}

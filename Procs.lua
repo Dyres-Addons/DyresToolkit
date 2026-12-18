@@ -999,6 +999,9 @@ function DyresToolkit.RegisterProcs(spec)
         -- A preview (ShowSample) shows its proc's arcs, also while locked.
         sample = preview or sample
         state.frame:SetShown(any or preview ~= nil)
+        -- The lane takes room while an arc is on: settings, talents, and the
+        -- owner only, never a buff coming and going.
+        state.lane:SetActive(any)
         local unlocked = not DyresToolkit.IsLocked()
         local art = sample and ArtFor(sample)
         for key, texture in pairs(state.samples) do
@@ -1283,8 +1286,12 @@ function DyresToolkit.RegisterProcs(spec)
         return entry and entry.sides[side]
     end
 
-    -- A plain frame, a toolkit widget that takes the mouse only while unlocked.
-    state.frame = CreateFrame("Frame", nil, UIParent)
+    -- A plain frame in the arc ring's "procs" lane (2.30.0, ArcRing.lua): the
+    -- ring is the one widget; the first time it takes the place and size the
+    -- proc arcs' own widget had.
+    local saved = spec.store()
+    state.lane = DyresToolkit.ArcLane("procs", {adopt = {position = saved.position, scale = saved.scale}})
+    state.frame = CreateFrame("Frame", nil, state.lane.frame)
     state.samples = {}
     for _, side in ipairs(SIDES) do
         local texture = state.frame:CreateTexture(nil, "ARTWORK")
@@ -1322,20 +1329,15 @@ function DyresToolkit.RegisterProcs(spec)
     for _, look in ipairs(looks.list) do
         Hold(look)
     end
-    local point = type(spec.point) == "table" and spec.point or DEFAULT_PLACE
-    state.widget = DyresToolkit.CreateWidget({
-        addon = spec.addon,
-        key = WIDGET_KEY,
-        title = type(spec.title) == "string" and spec.title or WIDGET_TITLE,
-        frame = state.frame,
-        store = spec.store(),
-        width = widgetWidth,
-        height = widgetHeight,
-        point = point,
-        sizes = {scale = true},
-        mouse = "unlocked",
-        onUnlock = function() Refresh() end,
-    })
+    -- Before 2.30.0 this was the proc arcs' own widget (WIDGET_KEY, at
+    -- spec.point or DEFAULT_PLACE); the ring took it over.
+    state.frame:SetSize(widgetWidth, widgetHeight)
+    state.frame:SetPoint("CENTER", state.lane.frame, "CENTER", 0, 0)
+    if type(state.frame.EnableMouse) == "function" then
+        state.frame:EnableMouse(false)
+    end
+    state.widget = DyresToolkit.ArcRingWidget()
+    state.lane:OnUnlock(function() Refresh() end)
     state.frame:Hide()
     CheckTalents()
 
@@ -1751,19 +1753,15 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
             rows[proc.key] = {arc = arc, look = pending[1], color = pending[2], sound = sound, choice = dropdown}
         end
     end
-    local widget = handle.Widget()
-    if widget then
-        DyresToolkit.AddWidgetSettings(category, layout, widget, {
-            labels = {scale = "Proc arc size"},
-            tooltips = {scale = "How big the proc arcs are."},
-            resetTooltip = "Puts the proc arcs back to their normal size.",
-            variable = opts.variable,
-            modify = function()
-                return AnyKnown() and handle.Enabled() and (type(opts.modify) ~= "function" or opts.modify() ~= false)
-            end,
-            watch = watch,
-        })
-    end
+    -- The arc ring's size (2.30.0): one size for every arc around you.
+    DyresToolkit.AddArcRingSettings(category, layout, {
+        owner = addon .. "_PROCS",
+        variable = opts.variable,
+        modify = function()
+            return AnyKnown() and handle.Enabled() and (type(opts.modify) ~= "function" or opts.modify() ~= false)
+        end,
+        watch = watch,
+    })
     return rows
 end
 

@@ -9,6 +9,12 @@ not pass (Procs.lua, "Art"). So they are plain: one smooth white crescent,
 a bright core with a soft glow, thinner and fading at its tips. Procs.lua
 tints it with each proc's color (the StatusBar color). Our own art.
 
+Textures/StackArc.tga and StackArcLeft.tga (2.30.0, the stack counter's arc
+cells, StackCounter.lua): the same ring, a thicker core of even width with
+no glow and no fading tips, so each cell cut from it is solid. Dyre,
+2026-12-17: the counter looked best about 145% of the first build's size;
+its lane in the arc ring is smaller, so its line is drawn thicker instead.
+
 The crescent keeps the ratios every proc art must keep (Procs.lua): the
 ring center 8/128 in from the flat side (CENTER_X), 118/128 of the height
 (OUTER_SPAN); the art stays within radii 178 to 236 of 256.
@@ -38,6 +44,11 @@ EDGE = 2.0       # the core's soft edge
 GLOW = 11.0      # the glow's falloff
 GLOW_ALPHA = 0.45
 TIP_FADE = 0.22  # the last part of each half that fades out
+# Each output: (core half-width, glow alpha, thinning toward the tips, tip fade).
+STYLES = {
+    "ProcArc": (CORE, GLOW_ALPHA, 0.6, TIP_FADE),
+    "StackArc": (13.0, 0.0, 0.0, 0.0),
+}
 
 
 def smoothstep(edge0, edge1, x):
@@ -45,24 +56,25 @@ def smoothstep(edge0, edge1, x):
     return t * t * (3 - 2 * t)
 
 
-def coverage(x, y):
+def coverage(x, y, style):
     """The crescent's alpha at one sample point (texel units, right arc)."""
+    core_width, glow_alpha, thinning, tip_fade = style
     dx, dy = x - CENTER_X, y - CENTER_Y
     r, a = math.hypot(dx, dy), math.atan2(dy, dx)
     t = abs(a) / SPAN
     if t >= 1 or r < MIN_R or r > MAX_R:
         return 0.0
-    thin = 1 - 0.6 * t * t
+    thin = 1 - thinning * t * t
     d = abs(r - MID_R)
-    core = 1 - smoothstep(CORE * thin, CORE * thin + EDGE, d)
-    glow = GLOW_ALPHA * math.exp(-(d / (GLOW * thin)) ** 2)
-    fade = 1 - smoothstep(1 - TIP_FADE, 1, t)
+    core = 1 - smoothstep(core_width * thin, core_width * thin + EDGE, d)
+    glow = glow_alpha * math.exp(-(d / (GLOW * thin)) ** 2)
+    fade = 1 - smoothstep(1 - tip_fade, 1, t) if tip_fade > 0 else 1.0
     # Inside the band's radii only, with a soft stop at each.
     keep = smoothstep(MIN_R, MIN_R + 4, r) * (1 - smoothstep(MAX_R - 4, MAX_R, r))
     return min(1.0, max(core, glow)) * fade * keep
 
 
-def crescent(mirror):
+def crescent(mirror, style):
     """Rows of RGBA floats: white, alpha the averaged coverage."""
     texture = []
     for y in range(SIZE):
@@ -73,7 +85,7 @@ def crescent(mirror):
                 for sx in range(SUPER):
                     px = x + (sx + 0.5) / SUPER
                     py = y + (sy + 0.5) / SUPER
-                    total += coverage(SIZE - px if mirror else px, py)
+                    total += coverage(SIZE - px if mirror else px, py, style)
             row.append((1.0, 1.0, 1.0, total / (SUPER * SUPER)))
         texture.append(row)
     return texture
@@ -106,13 +118,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--preview", type=Path, help="also write PNG previews here")
     args = parser.parse_args()
-    for name, mirror in (("ProcArc", False), ("ProcArcLeft", True)):
-        texture = crescent(mirror)
-        write_tga(ROOT / "Textures" / f"{name}.tga", texture)
-        if args.preview:
-            args.preview.mkdir(parents=True, exist_ok=True)
-            write_preview(args.preview / f"{name}.png", texture, (0.62, 0.8, 1.0))
-        print(f"Textures/{name}.tga")
+    for base, style in STYLES.items():
+        for name, mirror in ((base, False), (base + "Left", True)):
+            write(args, name, crescent(mirror, style))
+
+
+def write(args, name, texture):
+    write_tga(ROOT / "Textures" / f"{name}.tga", texture)
+    if args.preview:
+        args.preview.mkdir(parents=True, exist_ok=True)
+        write_preview(args.preview / f"{name}.png", texture, (0.62, 0.8, 1.0))
+    print(f"Textures/{name}.tga")
 
 
 if __name__ == "__main__":

@@ -123,6 +123,32 @@ local function Wait(widget)
     ns.widgetEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
 end
 
+-- A default place on another frame (2.30.0; Dyre, 2026-12-17: the combo
+-- point counter starts "right on the top edge of the swing-timer if it's
+-- installed"): spec.point.relativeTo names a global frame. While the widget
+-- has no saved place and that frame exists, the widget is anchored to it and
+-- follows it; else it takes point.fallback from UIParent. A drag saves a
+-- place as always, and from then on the widget stays where it was dropped.
+local Place
+
+local function SavedPlace(widget)
+    local position = widget.dyre.store[widget.dyre.keys.position]
+    return type(position) == "table" and type(position.x) == "number" and type(position.y) == "number"
+        and position or nil
+end
+
+local function AnchorFrame(widget)
+    local name = widget.dyre.point.relativeTo
+    if type(name) ~= "string" or SavedPlace(widget) then
+        return nil
+    end
+    local frame = rawget(_G, name)
+    if type(frame) == "table" and frame ~= widget and type(frame.SetPoint) == "function" then
+        return frame
+    end
+    return nil
+end
+
 -- Size, scale, and mouse; a protected widget only out of combat.
 local function Apply(widget)
     if InCombatLockdown() and IsProtected(widget) then
@@ -130,7 +156,15 @@ local function Apply(widget)
         return false
     end
     local scale, width, height = Wanted(widget)
-    DyresToolkit.ResizeFromCenter(widget, scale, width, height, widget.dyre.growAnchor)
+    if widget.dyre.point.relativeTo and not SavedPlace(widget) then
+        -- A default place on another frame: no center to keep and nothing
+        -- saved, so it still goes on that frame if it comes later.
+        widget:SetScale(scale)
+        widget:SetSize(width, height)
+        Place(widget)
+    else
+        DyresToolkit.ResizeFromCenter(widget, scale, width, height, widget.dyre.growAnchor)
+    end
     -- The edge holds for this content change only; settings resize from the center.
     widget.dyre.growAnchor = nil
     if widget.dyre.mouseMode ~= "client" then
@@ -212,15 +246,19 @@ local function ApplyOpacity(widget)
     end
 end
 
-local function Place(widget)
+Place = function(widget)
     local position = Value(widget, "position")
     local default = widget.dyre.point
+    local anchor = AnchorFrame(widget)
     widget:ClearAllPoints()
     if type(position) == "table" and type(position.x) == "number" and type(position.y) == "number" then
         widget:SetPoint(position.point or "CENTER", UIParent, position.relativePoint or "BOTTOMLEFT",
             position.x, position.y)
+    elseif anchor then
+        widget:SetPoint(default.point, anchor, default.relativePoint, default.x, default.y)
     else
-        widget:SetPoint(default.point, UIParent, default.relativePoint, default.x, default.y)
+        local fallback = default.fallback or default
+        widget:SetPoint(fallback.point, UIParent, fallback.relativePoint, fallback.x, fallback.y)
     end
 end
 
@@ -836,7 +874,9 @@ end
 
 -- spec: addon, key, title, store (the AddOn's saved table), width, height
 -- (the size at 100%), point {point, relativePoint, x, y} from UIParent
--- (default its center); optional frame (the AddOn's own frame, such as a
+-- (default its center; with relativeTo, a global frame name, from that frame
+-- while it exists and nothing is saved, else from point.fallback on
+-- UIParent); optional frame (the AddOn's own frame, such as a
 -- named secure button), name, keys (renamed save keys), sizes {scale = true
 -- or a range, width/height = ranges, opacity = true or a range, and any
 -- AddOn setting = a range with label (and percent = true)}, sizeOrder (the
@@ -874,6 +914,12 @@ function DyresToolkit.CreateWidget(spec)
     local point = spec.point or {}
     widget.dyre.point = {point = point.point or point[1] or "CENTER", relativePoint = point.relativePoint or point[2]
         or "CENTER", x = point.x or point[3] or 0, y = point.y or point[4] or 0}
+    if type(point.relativeTo) == "string" then
+        local fallback = type(point.fallback) == "table" and point.fallback or {}
+        widget.dyre.point.relativeTo = point.relativeTo
+        widget.dyre.point.fallback = {point = fallback.point or "CENTER", relativePoint = fallback.relativePoint
+            or "CENTER", x = fallback.x or 0, y = fallback.y or 0}
+    end
     widget.dyre.mouseMode = spec.mouse or "unlocked"
     widget.dyre.onLayout, widget.dyre.onOpacity, widget.dyre.onUnlock = spec.onLayout, spec.onOpacity, spec.onUnlock
     -- Repair the saved numbers.
@@ -906,6 +952,19 @@ function DyresToolkit.CreateWidget(spec)
     Setup(widget)
     if widget.dyre.onUnlock and not ns.db.locked then
         widget.dyre.onUnlock(widget, true)
+    end
+    -- Widgets made earlier whose default place is on this one: on it now.
+    if type(spec.name) == "string" then
+        for _, other in ipairs(widgets) do
+            if other ~= widget and other.dyre.point.relativeTo == spec.name and not SavedPlace(other) then
+                if InCombatLockdown() and IsProtected(other) then
+                    other.dyre.needsSetup = true
+                    Wait(other)
+                else
+                    Place(other)
+                end
+            end
+        end
     end
     return widget
 end
