@@ -66,14 +66,74 @@ function DyresToolkit.ChatLocked()
         and C_ChatInfo.InChatMessagingLockdown() == true
 end
 
+local function Send(message, chatType, target)
+    local send = type(C_ChatInfo) == "table" and C_ChatInfo.SendChatMessage or SendChatMessage
+    send(message, chatType, nil, target)
+end
+
+-- Say outdoors. The game takes it from an AddOn only during a key press or a
+-- click; from a cast event it is ADDON_ACTION_BLOCKED (Dyre's Druid, Entangling
+-- Roots, 2026-12-27). So the line waits for your next key press or click on
+-- the game world, as Warlock Tools Forever's emotes do (seen working in client),
+-- and is dropped when none comes soon: it would be old news. The keyboard frame
+-- passes every key on to the game, and is enabled only after the client
+-- confirms that.
+local SAY_INPUT_WAIT = 5
+local waiting = {}
+local keysHooked, clicksHooked = false, false
+
+local function OnInput()
+    if #waiting == 0 then
+        return
+    end
+    local lines = waiting
+    waiting = {}
+    local now = GetTime()
+    for _, line in ipairs(lines) do
+        if now - line.time <= SAY_INPUT_WAIT and not DyresToolkit.ChatLocked() then
+            Send(line.message, "SAY")
+        end
+    end
+end
+
+-- Hooks the input once. Keys only out of combat, because the game refuses
+-- SetPropagateKeyboardInput in combat; a later call tries again.
+local function HookInput()
+    if not clicksHooked and type(WorldFrame) == "table" and type(WorldFrame.HookScript) == "function" then
+        clicksHooked = true
+        WorldFrame:HookScript("OnMouseDown", OnInput)
+    end
+    if keysHooked or InCombatLockdown() then
+        return
+    end
+    keysHooked = true
+    local keys = CreateFrame("Frame", nil, UIParent)
+    if type(keys.SetPropagateKeyboardInput) == "function" and type(keys.GetPropagateKeyboardInput) == "function" then
+        keys:SetPropagateKeyboardInput(true)
+        if keys:GetPropagateKeyboardInput() then
+            keys:SetScript("OnKeyDown", OnInput)
+            keys:EnableKeyboard(true)
+        end
+    end
+end
+
+local function SayNeedsInput()
+    return type(IsInInstance) ~= "function" or not IsInInstance()
+end
+
 -- Sends a chat line and gives true, or gives false and sends nothing while
 -- the game blocks chat from AddOns (the line is dropped, not kept for later).
+-- Say outdoors also gives true, and goes out at your next key press or click.
 function DyresToolkit.SendChat(message, chatType, target)
     if DyresToolkit.ChatLocked() then
         return false
     end
-    local send = type(C_ChatInfo) == "table" and C_ChatInfo.SendChatMessage or SendChatMessage
-    send(message, chatType, nil, target)
+    if chatType == "SAY" and SayNeedsInput() then
+        HookInput()
+        waiting[#waiting + 1] = {message = message, time = GetTime()}
+        return true
+    end
+    Send(message, chatType, target)
     return true
 end
 
@@ -108,6 +168,10 @@ function DyresToolkit.CreateAnnouncer(spec)
     spec = spec or {}
     local announcer = {last = {}}
     local repeatSeconds = spec.repeatSeconds or 3
+    -- At login, before a fight, so the first line in combat finds the keys hooked.
+    if spec.say and spec.say() then
+        HookInput()
+    end
 
     function announcer:SendGroup(key, message)
         if spec.enabled and not spec.enabled() then

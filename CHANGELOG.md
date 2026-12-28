@@ -4,6 +4,11 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.30.1
+### Fixes
+
+- Crowd control messages sent with Say no longer cause a "blocked" error outdoors. The game only lets AddOns use Say there while you press a key or click, so the message now goes out with your next key press or click. In dungeons and raids it still goes out at once, and party and raid messages are the same as before.
+
 ## 2.30.0
 ### Features
 - New stack counter for Dyre's Buff Reminders: a row of cells, or an arc beside your character, that fills as your stacks build. It turns blue under the target you pick, green at it, and red above it.

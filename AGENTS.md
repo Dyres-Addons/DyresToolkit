@@ -1090,7 +1090,11 @@ rules are data; CONTRACT stays 2; WTF 1.4.1 and MTF 1.2.3 keep working.
   nothing while `C_ChatInfo.InChatMessagingLockdown()` is true; Forever's
   ChatInfoDocumentation marks SendChatMessage `HasRestrictions`, and a send
   in lockdown is ADDON_ACTION_BLOCKED, seen tanking 2026-12-11; the line is
-  dropped, not queued), `FormatAnnouncement(text, values)` (MTF's
+  dropped, not queued). Say outdoors (not `IsInInstance()`) needs a hardware
+  event, so `SendChat` holds it for the next key press or world click, at
+  most 5 seconds, and gives true (Dyre's Druid, Entangling Roots,
+  2026-12-27); the input hooks are made only once Say is used, the keyboard
+  one only out of combat, `FormatAnnouncement(text, values)` (MTF's
   values table; false or "" drops the token and the space before it;
   secrets give ""), `CreateAnnouncer{repeatSeconds = 3, say, enabled}` with
   `:SendGroup(key, message)`, throttled per key (a send the lockdown drops

@@ -3178,6 +3178,7 @@ test("an announcer sends each kind at most once every few seconds, only in a gro
     state.env.GetTime = function() return state.now end
     state.env.C_ChatInfo = {SendChatMessage = function(message, chatType) sent[#sent + 1] = chatType .. ":" .. message end}
     local party, say, enabled = false, false, true
+    state.env.IsInInstance = function() return true end
     state.env.IsInRaid = function() return false end
     state.env.IsInGroup = function() return party end
     local announcer = toolkit.CreateAnnouncer({say = function() return say end, enabled = function() return enabled end})
@@ -3193,6 +3194,91 @@ test("an announcer sends each kind at most once every few seconds, only in a gro
     state.now = 200
     equal(announcer:SendGroup("fear", "Fear on Grunt"), false, "switched off")
     equal(table.concat(sent, "|"), "PARTY:Fear on Grunt|PARTY:Banish on Imp|SAY:Fear on Grunt")
+end)
+
+test("Say outdoors waits for the next key press or click, and is dropped when none comes soon", function()
+    local function Setup(options)
+        local state = fixture()
+        local sent, input, inside, combat, locked = {}, {}, false, options.combat == true, false
+        state.now = 100
+        state.env.GetTime = function() return state.now end
+        state.env.InCombatLockdown = function() return combat end
+        state.env.IsInInstance = function() return inside end
+        state.env.IsInRaid = function() return false end
+        state.env.IsInGroup = function() return true end
+        state.env.C_ChatInfo = {
+            SendChatMessage = function(message, chatType) sent[#sent + 1] = chatType .. ":" .. message end,
+            InChatMessagingLockdown = function() return locked end,
+        }
+        state.env.WorldFrame = {HookScript = function(_, script, callback)
+            equal(script, "OnMouseDown")
+            equal(input.click, nil, "hooked once")
+            input.click = callback
+        end}
+        state.env.CreateFrame = function()
+            equal(combat, false, "no keyboard frame in combat")
+            input.frames = (input.frames or 0) + 1
+            local frame = {}
+            function frame:SetPropagateKeyboardInput(value) self.propagate = value and options.propagate ~= false end
+            function frame:GetPropagateKeyboardInput() return self.propagate end
+            function frame:SetScript(script, callback)
+                equal(script, "OnKeyDown")
+                input.key = callback
+            end
+            function frame:EnableKeyboard(value) input.keyboard = value end
+            return frame
+        end
+        return state, state.toolkit, sent, input, {
+            inside = function(value) inside = value end,
+            combat = function(value) combat = value end,
+            locked = function(value) locked = value end}
+    end
+
+    local state, toolkit, sent, input, set = Setup({})
+    local announcer = toolkit.CreateAnnouncer({say = function() return true end})
+    equal(input.keyboard, true, "hooked at login")
+    equal(announcer:SendGroup("roots", "Roots on Boar"), true)
+    equal(#sent, 0, "not from the cast event")
+    equal(announcer:SendGroup("roots", "Roots on Boar"), false, "a waiting line starts the throttle")
+    input.key()
+    input.key()
+    equal(table.concat(sent, "|"), "SAY:Roots on Boar", "once, at the key press")
+    toolkit.SendChat("Again", "SAY")
+    input.click()
+    equal(sent[2], "SAY:Again", "a click works too")
+    toolkit.SendChat("Old", "SAY")
+    state.now = 106
+    input.key()
+    equal(#sent, 2, "too late: dropped")
+    toolkit.SendChat("Locked", "SAY")
+    set.locked(true)
+    input.key()
+    set.locked(false)
+    input.key()
+    equal(#sent, 2, "a lockdown that starts meanwhile drops it")
+    toolkit.SendChat("Party", "PARTY")
+    equal(sent[3], "PARTY:Party", "group chat never waits")
+    set.inside(true)
+    toolkit.SendChat("Inside", "SAY")
+    equal(sent[4], "SAY:Inside", "in a dungeon Say goes at once")
+    equal(input.frames, 1)
+
+    local _, late, lateSent, lateInput, lateSet = Setup({combat = true})
+    late.SendChat("One", "SAY")
+    equal(lateInput.key, nil, "no key hook in combat")
+    lateInput.click()
+    equal(lateSent[1], "SAY:One")
+    lateSet.combat(false)
+    late.SendChat("Two", "SAY")
+    lateInput.key()
+    equal(lateSent[2], "SAY:Two", "keys hooked at the next line out of combat")
+
+    local _, quiet, _, quietInput = Setup({})
+    quiet.CreateAnnouncer({say = function() return false end})
+    equal(quietInput.frames, nil, "Say off: no input hooks")
+    local _, stubborn, _, stubbornInput = Setup({propagate = false})
+    stubborn.SendChat("One", "SAY")
+    equal(stubbornInput.keyboard, nil, "never takes keys from the game")
 end)
 
 test("chat lockdown: nothing is sent while the game blocks AddOn chat, and the throttle does not start", function()

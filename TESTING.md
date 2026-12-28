@@ -39,6 +39,10 @@
 - [ ] Ctrl held as you drop: the frame stays exactly there, also beside
       another frame or near a grid line; Shift+Ctrl moves a group unsnapped.
 - [ ] After /reload, frames start locked and stay where they were dropped.
+- [ ] Outdoors, with Dyre's Debuff Tracker's "Say instead of party or raid" on,
+      cast a crowd control spell in and out of combat: the Say line goes out at
+      the next key press or click, with no ADDON_ACTION_BLOCKED, and every key
+      still works. In a dungeon it goes out at once.
 - [ ] In combat, /dyre opens nothing and says so; a drag ends after combat.
 
 ### Unreleased (2.21.0): main-hand weapon enchants
