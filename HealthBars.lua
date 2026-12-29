@@ -692,9 +692,24 @@ local function Edges(overlay, span)
     return edges
 end
 
+-- Every frame of ours on another AddOn's bar. Since 12.1 the game refuses to
+-- anchor a frame to one with the UntrustedLayoutScriptExecution aspect unless it
+-- has it too, and Platynator 563's bars have it. Each frame takes it from
+-- Blizzard's template itself, never only from its parent: the block, a child of
+-- the bar, was let through, and the gate was refused (Dyre, 2026-12-29), most
+-- likely on a BadgeHolder, which is outside the bar. So no
+-- OnSizeChanged script and no BackdropTemplate on these frames.
+local LAYOUT_TEMPLATE = "DisableUntrustedLayoutScriptsTemplate"
+
+local function BarFrame(kind, parent)
+    local known = type(C_XMLUtil) == "table" and type(C_XMLUtil.GetTemplateInfo) == "function"
+        and C_XMLUtil.GetTemplateInfo(LAYOUT_TEMPLATE) ~= nil
+    return CreateFrame(kind, nil, parent, known and LAYOUT_TEMPLATE or nil)
+end
+
 -- The DIES badge: the red skull and "DIES", size px tall.
 local function Badge(parent, size)
-    local dies = CreateFrame("Frame", nil, parent)
+    local dies = BarFrame("Frame", parent)
     dies:EnableMouse(false)
     local skull = dies:CreateTexture(nil, "OVERLAY")
     skull:SetTexture(DIES_SKULL)
@@ -748,7 +763,7 @@ local function BadgeHolder(overlay, bar)
         return overlay
     end
     local parent = type(clip.GetParent) == "function" and clip:GetParent() or nil
-    local holder = CreateFrame("Frame", nil, parent or UIParent)
+    local holder = BarFrame("Frame", parent or UIParent)
     holder:EnableMouse(false)
     holder:Hide()
     overlay:HookScript("OnShow", function() holder:Show() end)
@@ -762,7 +777,7 @@ local function Overlay(bar, kind)
     if overlay then
         return overlay
     end
-    overlay = CreateFrame("StatusBar", nil, bar)
+    overlay = BarFrame("StatusBar", bar)
     overlay:SetStatusBarTexture(WHITE)
     overlay:SetStatusBarColor(0, 0, 0, 0)
     overlay:EnableMouse(false)
@@ -793,7 +808,7 @@ local function Gate(overlay)
     if overlay.gate then
         return overlay.gate
     end
-    local gate = CreateFrame("Frame", nil, overlay.holder or overlay)
+    local gate = BarFrame("Frame", overlay.holder or overlay)
     if type(gate.SetClipsChildren) ~= "function" then
         overlay.gate = false
         return false
@@ -803,7 +818,7 @@ local function Gate(overlay)
     local badge = Badge(gate, DIES_SIZE[overlay.barKind])
     local width, height = badge.width, badge.height
     gate:SetSize(width, height)
-    local meter = CreateFrame("StatusBar", nil, gate)
+    local meter = BarFrame("StatusBar", gate)
     meter:SetStatusBarTexture(WHITE)
     meter:SetStatusBarColor(0, 0, 0, 0)
     meter:EnableMouse(false)

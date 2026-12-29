@@ -578,6 +578,13 @@ stays 2, so a dependent checks that the functions it uses exist.
   level + 25, shown and hidden with the block (the overlay's OnShow and
   OnHide). The badge is still placed from the bar. Checked in client by Dyre
   on Forever, 2026-11-09: DIES left of EllesmereUI's target frame, in a fight.
+- Restricted bars (2.30.2; Dyre, 2026-12-29, Platynator 563: "Anchoring
+  disallowed as dependent object would inherit forbidden aspects:
+  UntrustedLayoutScriptExecution", at the gate): since 12.1 only a frame with
+  that aspect may anchor to a bar that has it. Each frame of the block, the
+  badge, the gate, and the holder is made by `BarFrame` (HealthBars.lua), with
+  Blizzard's DisableUntrustedLayoutScriptsTemplate where the client has it. No
+  OnSizeChanged script and no BackdropTemplate on them.
 - Public HealthBars API (Dyre, 2026-10-31: in 2.4.0; docs/HEALTHBARS_API.md):
   `DyresToolkit.HealthBars`, `API_VERSION` 1, no new global. For outside
   AddOns: `RegisterAdapter{name, plate, unit, side, anchor, strata, level,

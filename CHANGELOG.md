@@ -4,6 +4,11 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.30.2
+### Fixes
+
+- **DIES** shows on Platynator's nameplates again when your DoTs will finish a mob. Platynator's latest update made the game refuse it, and you got an error instead. Thanks to Museikage on CurseForge for the report!
+
 ## 2.30.1
 ### Fixes
 

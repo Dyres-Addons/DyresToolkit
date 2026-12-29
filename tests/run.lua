@@ -2132,6 +2132,49 @@ test("under a frame that clips (EllesmereUI's unit frames), DIES goes on a holde
     equal(other.dies.parentFrame, other)
 end)
 
+-- Platynator 563 (Dyre, 2026-12-29: the gate was refused, "Anchoring disallowed").
+test("a bar with the game's layout restriction: the block, the badge, and the gate still go on it", function()
+    for _, clipped in ipairs({false, true}) do
+        local state = fixture()
+        local env = barWorld(state)
+        env.C_XMLUtil = {GetTemplateInfo = function(name)
+            return name == "DisableUntrustedLayoutScriptsTemplate" and {} or nil
+        end}
+        local make = env.CreateFrame
+        env.CreateFrame = function(kind, name, parent, template)
+            local frame = make(kind, name, parent, template)
+            frame.template = template
+            local place = frame.SetPoint
+            function frame:SetPoint(...)
+                local relative = select(2, ...)
+                if type(relative) == "table" and relative.layoutAspect
+                        and self.template ~= "DisableUntrustedLayoutScriptsTemplate" then
+                    error("Anchoring disallowed as dependent object would inherit forbidden aspects: "
+                        .. "UntrustedLayoutScriptExecution", 2)
+                end
+                place(self, ...)
+            end
+            return frame
+        end
+        local unitFrame = stub({GetFrameLevel = function() return 10 end})
+        local clip = stub({GetParent = function() return unitFrame end, DoesClipChildren = function() return true end})
+        local bar = healthBar({parent = clipped and clip or nil})
+        bar.layoutAspect = true
+        equal(pcall(function() env.CreateFrame("Frame"):SetPoint("LEFT", bar, "RIGHT") end), false,
+            "the client refuses a plain frame")
+        local before = #state.made
+        equal(state.toolkit.DrawPrediction(bar, "plate", 1200, 1000, STYLE), true, "a readable health: DIES")
+        equal(state.toolkit.DrawPrediction(bar, "plate", 300, SECRET, STYLE), nil, "a secret health: the gate")
+        local overlay = state.made[before + 1]
+        equal(overlay.dies.point[2], bar)
+        equal(overlay.gate.point[2], bar)
+        equal(overlay.gate.shown, true)
+        for index = before + 1, #state.made do
+            equal(state.made[index].template, "DisableUntrustedLayoutScriptsTemplate", "each frame by itself")
+        end
+    end
+end)
+
 test("the player's DIES place and offsets move the badge and the gate; bad offsets are 0", function()
     local state = fixture()
     barWorld(state)
