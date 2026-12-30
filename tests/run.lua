@@ -7037,7 +7037,7 @@ test("proc cues 2.12.0: the AddOn that owns a kind draws and plays it; a later, 
     local env = procWorld(state, {talents = {[PROC_TALENT] = true}})
     family(env, {DyresShieldsUp = "DyresToolkit", DyresBuffReminders = "DyresToolkit"})
     local toolkit = state.toolkit
-    equal(toolkit.PROC_ENGINE_VERSION, 3)
+    equal(toolkit.PROC_ENGINE_VERSION, 4)
     local old, _, oldRows = procAddon(state)
     equal(#procSounds(state, PROC_BUFF), 1, "DSU alone: its sound")
     equal(old.Container("missilebarrage", "right").shown ~= false, true, "and its arcs")
@@ -7339,6 +7339,45 @@ test("proc cues: a stacking proc's right arc sits in the game's stack gate, and 
     end
     table.sort(triggers)
     equal(table.concat(triggers, ","), "0,1", "Added, and ApplicationsIncreased")
+end)
+
+test("proc cues 2.31.0: fullAt: a faint left arc from one stack, a full one over it at fullAt", function()
+    local state = fixture()
+    procWorld(state, {talents = {[PROC_TALENT] = true}})
+    local procs = mageProcs()
+    procs[1].stacks, procs[1].fullAt = 3, 2
+    local handle = procAddon(state, {procs = procs})
+    local function button(side) return handle.Container("missilebarrage", side).slots[1].button end
+    local faint, full, right = button("left"), button("leftFull"), button("right")
+    equal(faint.applicationBar, nil, "from the first stack")
+    equal(faint.bar.alpha, 0.5, "at half strength")
+    equal(full.applicationOptions.minApplications, 2)
+    equal(full.applicationOptions.maxApplications, 2)
+    equal(full.bar.parent, full.applicationBar, "the full layer is inside its gate")
+    equal(full.bar.alpha == nil or full.bar.alpha == 1, true, "at full strength")
+    equal(full.bar.calls.SetStatusBarTexture[1], faint.bar.calls.SetStatusBarTexture[1], "the same art")
+    equal(right.applicationOptions.minApplications, 3)
+    -- Its switch takes every layer.
+    handle.Store().arc.missilebarrage = false
+    handle.Apply()
+    equal(handle.Container("missilebarrage", "leftFull").shown, false)
+    -- A bad value, or none: two layers, at full strength.
+    for _, bad in ipairs({1, 3, 2.5, "2"}) do
+        local other = fixture()
+        procWorld(other, {talents = {[PROC_TALENT] = true}})
+        local list = mageProcs()
+        list[1].stacks, list[1].fullAt = 3, bad
+        local plain = procAddon(other, {procs = list})
+        equal(plain.Container("missilebarrage", "leftFull"), nil, tostring(bad))
+        equal(plain.Container("missilebarrage", "left").slots[1].button.bar.alpha ~= 0.5, true)
+    end
+    -- No gate on the client: the full layer always shows, so the arc looks as before.
+    local old = fixture()
+    procWorld(old, {talents = {[PROC_TALENT] = true}, noStackGate = true})
+    local list = mageProcs()
+    list[1].stacks, list[1].fullAt = 3, 2
+    local layer = procAddon(old, {procs = list}).Container("missilebarrage", "leftFull").slots[1].button
+    equal(layer.bar.parent, layer)
 end)
 
 test("proc cues: without the stack gate or stacks, both arcs show as before, one sound", function()
@@ -7827,7 +7866,7 @@ test("proc cues 2.25.0: a proc draws its look; the player's look and color re-sk
     local state = fixture()
     procWorld(state, {talents = {[PROC_TALENT] = true}})
     local handle, db, rows = lookAddon(state)
-    equal(state.toolkit.PROC_ENGINE_VERSION, 3)
+    equal(state.toolkit.PROC_ENGINE_VERSION, 4)
     local function bar(side)
         return handle.Container("missilebarrage", side).slots[1].button.bar
     end
@@ -8388,6 +8427,21 @@ test("arc ring: lanes nest from the inside; a lane that is off takes no room", f
     state.combat = false
     emit(state, "PLAYER_REGEN_ENABLED")
     equal(math.abs(procs:Scale() - 143 / 122) < 1e-9, true, "laid out at combat's end")
+end)
+
+test("arc ring 2.31.0: a lane stays on while any of its users has it on", function()
+    local state = fixture()
+    stackWorld(state)
+    equal(state.toolkit.ARC_LANE_SHARED, true)
+    local procs = state.toolkit.ArcLane("procs")
+    procs:SetActive(true)
+    procs:SetActive(true, "ready")
+    procs:SetActive(false)
+    equal(procs.active, true, "the second user")
+    procs:SetActive(false, "ready")
+    equal(procs.active, false)
+    procs:SetActive(true, "ready")
+    equal(procs.active, true, "the second user alone")
 end)
 
 test("arc ring: the first lane request takes the proc arcs' place and size, once", function()

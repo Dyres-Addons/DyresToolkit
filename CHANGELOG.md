@@ -4,6 +4,10 @@ Player-facing changes for each Dyre's Toolkit release, newest first. The
 release builder copies the section for the TOC version into the GitHub release
 notes and the CurseForge changelog, and fails if that section is missing.
 
+## 2.31.0
+### Features
+- Proc arcs that build up can now show the left arc faint at first and bright once you have enough stacks. Dyre's Buff Reminders uses it for Heating Up. Thanks to user_kknnzo4ewmlh406z on CurseForge for the idea!
+
 ## 2.30.2
 ### Fixes
 

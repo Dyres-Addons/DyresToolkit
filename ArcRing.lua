@@ -33,6 +33,10 @@ local DyresToolkit = ns.toolkit
 -- passes them as adopt), so a player's arcs stay where they put them.
 
 DyresToolkit.ARC_RING_VERSION = 1
+-- 2.31.0: SetActive takes a user key, so two features can share a lane (Dyre's
+-- Buff Reminders' Fire Blast arc in the procs lane). A flag of its own: Dyre's
+-- Shields Up asks for exactly version 1.
+DyresToolkit.ARC_LANE_SHARED = true
 local LANES = {
     {key = "counter", inner = 51, outer = 86},
     {key = "shields", inner = 89, outer = 140},
@@ -162,7 +166,7 @@ local function Ring()
     local frame = CreateFrame("Frame", nil, UIParent)
     for _, spec in ipairs(LANES) do
         local lane = {key = spec.key, inner = spec.inner, outer = spec.outer, active = false, scale = 1,
-            onUnlock = {}}
+            onUnlock = {}, users = {}}
         lane.frame = CreateFrame("Frame", nil, frame)
         lane.frame:SetSize(2 * spec.outer, 2 * spec.outer)
         lane.frame:SetPoint("CENTER", frame, "CENTER", 0, 0)
@@ -182,9 +186,11 @@ end
 local LaneMethods = {}
 
 -- On (true) from the AddOn's settings: the lane takes room. Never call it
--- for an arc showing or hiding in a fight.
-function LaneMethods.SetActive(lane, on)
-    on = on == true
+-- for an arc showing or hiding in a fight. The lane is on while any user has
+-- it on; user (2.31.0) is a key of your own, for a second feature in a lane.
+function LaneMethods.SetActive(lane, on, user)
+    lane.users[user or "main"] = on == true or nil
+    on = next(lane.users) ~= nil
     if lane.active == on then
         return true
     end

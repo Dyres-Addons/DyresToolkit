@@ -24,7 +24,7 @@ local DyresToolkit = ns.toolkit
 -- it the buff in the client's language: see BuffName), color {r, g, b}, sound (a Dyre's Sounds key), and optional
 -- soundOn (false: the sound switch starts off), tooltip (extra text for its rows, such as a macro), stacks (a stacking
 -- proc's most stacks, 2 to 10: the right arc then shows only at that many,
--- and the sound plays again as a stack is added), and art (below).
+-- and the sound plays again as a stack is added), fullAt (below), and art (below).
 --
 -- Art (Dyre, 2026-11-18: "I would prefer if each client of the 'toolkit
 -- platform' APIs could provide their own artwork instead of having all art
@@ -69,7 +69,13 @@ local DyresToolkit = ns.toolkit
 -- ApplyApplicationBar: SetShown(applications >= minApplications); Gethe
 -- wow-ui-source 943764493e6b; the options in
 -- AuraContainerUtilDocumentation.lua). The gate draws nothing itself. A
--- client without it shows both arcs, as before. The sound also takes the
+-- client without it shows both arcs, as before. A proc's fullAt (2.31.0; a
+-- whole number from 2 to under its stacks; user_kknnzo4ewmlh406z on CurseForge
+-- could not tell one Heating Up from two) draws the left arc in two layers:
+-- one at DIM_ALPHA from the first stack, and one at full strength over it, in
+-- a container of its own ("leftFull", as each button takes one gate) with a
+-- gate at fullAt. Without the gate the second layer always shows, so the left
+-- arc looks as it did. The sound also takes the
 -- trigger ApplicationsIncreased (UnitAuraConstantsDocumentation.lua: 1).
 --
 -- Rules (each from the prototype):
@@ -106,11 +112,16 @@ DyresToolkit.PROC_OWNER_PRIORITY = 10
 DyresToolkit.PROC_OWNER_PRIORITY_HOME = 20
 -- What this engine offers, for feature tests: 2 (2.12.0) adds spec.priority,
 -- the owner gate, arcOn, and sound for usable procs; 3 (2.25.0) spec.looks,
--- proc.look, and the player's look and color per proc.
-DyresToolkit.PROC_ENGINE_VERSION = 3
+-- proc.look, and the player's look and color per proc; 4 (2.31.0) fullAt.
+DyresToolkit.PROC_ENGINE_VERSION = 4
+-- A stacking proc's left arc below its fullAt.
+local DIM_ALPHA = 0.5
 -- A usable proc's sound plays at most once per this many seconds (rage makes
 -- the answer flicker; Dyre's Buff Reminders' reactive chimes used 3).
 local USABLE_SOUND_GAP = 3
+-- A left arc's full layer sits this many frame levels over the arcs' frame,
+-- above the faint layer's container, button, and bar.
+local OVER_LEVELS = 10
 -- At most one sound per this many seconds (the API allows 0 to 5).
 local SOUND_THROTTLE = 1
 local SOUNDS_CONTRACT = 1
@@ -240,6 +251,15 @@ local function ProcStacks(proc)
     local stacks = proc.stacks
     if type(stacks) == "number" and stacks >= 2 and stacks <= 10 and stacks % 1 == 0 then
         return stacks
+    end
+    return nil
+end
+
+-- The stack a proc's left arc turns full at (2 to under its stacks), else nil.
+local function ProcFullAt(proc)
+    local stacks, fullAt = ProcStacks(proc), proc.fullAt
+    if stacks and type(fullAt) == "number" and fullAt >= 2 and fullAt < stacks and fullAt % 1 == 0 then
+        return fullAt
     end
     return nil
 end
@@ -563,20 +583,24 @@ end
 -- The engine shows the slot while the buff is up, drains its bar with the
 -- buff's time left, and hides it the moment the buff is used, also in
 -- combat, when AddOn code cannot read buffs.
-local function ArcInitializer(proc, frame, side, paint)
+-- gateAt: the stacks this layer needs (nil: shown from the first); dim: the
+-- left arc's faint layer; over: the full layer above it, with no track.
+local function ArcInitializer(proc, frame, side, paint, gateAt, dim, over)
     return function(button)
         NoMouse(button)
         button:SetAllPoints(frame)
-        -- A stacking proc's right arc: inside the game's stack gate (above).
+        -- A layer that needs stacks: inside the game's stack gate (above).
         local holder = button
-        local stacks = ProcStacks(proc)
-        if stacks and side.key == "right" and type(button.SetApplicationBar) == "function" then
+        if over then
+            button:SetFrameLevel(frame:GetFrameLevel() + OVER_LEVELS)
+        end
+        if gateAt and type(button.SetApplicationBar) == "function" then
             local gate = CreateFrame("StatusBar", nil, button)
             gate:SetAllPoints(button)
             gate:SetMinMaxValues(0, 1)
             NoMouse(gate)
             if pcall(button.SetApplicationBar, button, gate,
-                    {minApplications = stacks, maxApplications = stacks}) then
+                    {minApplications = gateAt, maxApplications = gateAt}) then
                 holder = gate
             else
                 gate:Hide()
@@ -584,9 +608,12 @@ local function ArcInitializer(proc, frame, side, paint)
         end
         local track = holder:CreateTexture(nil, "BACKGROUND")
         track:SetVertexColor(0, 0, 0)
-        track:SetAlpha(BACKGROUND_ALPHA)
+        track:SetAlpha(over and 0 or BACKGROUND_ALPHA)
         local bar = CreateFrame("StatusBar", nil, holder)
         bar:SetOrientation("VERTICAL")
+        if dim then
+            bar:SetAlpha(DIM_ALPHA)
+        end
         -- The art, its size, and color (2.25.0: kept, so a new look re-skins them).
         paint(track, bar, side)
         local direction = type(Enum) == "table" and type(Enum.StatusBarTimerDirection) == "table"
@@ -821,8 +848,8 @@ function DyresToolkit.RegisterProcs(spec)
                 state.containers[proc.key] = nil
                 if #ids > 0 then
                     local entry = {signature = signature, sides = {}}
-                    for _, side in ipairs(SIDES) do
-                        -- A set, not a list: each side its own table.
+                    local function AddLayer(name, side, gateAt, dim, over)
+                        -- A set, not a list: each layer its own table.
                         local set = {}
                         for _, id in ipairs(ids) do
                             set[id] = true
@@ -830,12 +857,19 @@ function DyresToolkit.RegisterProcs(spec)
                         local container = NewContainer()
                         container:AddAuraSlot(proc.key, AURA_FILTER, {
                             candidateFilters = {includeSpellIDs = set},
-                            initializeFrame = ArcInitializer(proc, state.frame, side, Painter(proc)),
+                            initializeFrame = ArcInitializer(proc, state.frame, side, Painter(proc), gateAt, dim,
+                                over),
                         })
                         container:SetUnit("player")
                         container:UpdateAllAuras()
-                        entry.sides[side.key] = container
+                        entry.sides[name] = container
                     end
+                    local fullAt = ProcFullAt(proc)
+                    AddLayer("left", SIDE_BY_KEY.left, nil, fullAt ~= nil, false)
+                    if fullAt then
+                        AddLayer("leftFull", SIDE_BY_KEY.left, fullAt, false, true)
+                    end
+                    AddLayer("right", SIDE_BY_KEY.right, ProcStacks(proc), false, false)
                     state.containers[proc.key] = entry
                 end
             end
@@ -1276,7 +1310,7 @@ function DyresToolkit.RegisterProcs(spec)
     end
 
     -- For tests and debug: the widget's frame, and a proc's container on one
-    -- side ("left" or "right").
+    -- side ("left" or "right"; "leftFull": the left arc's full layer, fullAt).
     function handle.Frame()
         return state.frame
     end
